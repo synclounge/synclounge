@@ -35,7 +35,12 @@ const truncateString = (value, maxLength) => {
   }
   return trimmed.slice(0, maxLength);
 };
+const isNumberOrString = value => typeof value === 'number' || typeof value === 'string';
+const isOptionalNumberOrString = value => value == null || isNumberOrString(value);
 const normalizeNumber = value => {
+  if (!isOptionalNumberOrString(value)) {
+    return null;
+  }
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : null;
 };
@@ -420,6 +425,9 @@ const addMovieNightNomination = ({
   if (movieNight.nominations.length >= MAX_MOVIENIGHT_NOMINATIONS_PER_ROOM) {
     return false;
   }
+  if (!isOptionalNumberOrString(nomination === null || nomination === void 0 ? void 0 : nomination.year) || !isOptionalNumberOrString(nomination === null || nomination === void 0 ? void 0 : nomination.duration)) {
+    return false;
+  }
   const sanitized = sanitizeMovieNightMediaItem({
     item: nomination,
     id: movieNight.nextNominationId
@@ -439,6 +447,9 @@ const removeMovieNightNomination = ({
   socketId,
   id
 }) => {
+  if (!isNumberOrString(id)) {
+    return false;
+  }
   const movieNight = getSocketMovieNightState(socketId);
   const nextNominations = movieNight.nominations.filter(nomination => String(nomination.id) !== String(id));
   if (nextNominations.length === movieNight.nominations.length) {
@@ -642,6 +653,9 @@ const setMovieNightPollApproval = ({
   candidateId,
   approved
 }) => {
+  if (!isNumberOrString(candidateId) || typeof approved !== 'boolean') {
+    return false;
+  }
   const movieNight = getSocketMovieNightState(socketId);
   const {
     activePoll
@@ -688,6 +702,9 @@ const startMovieNightPollRunoff = ({
   socketId,
   limit
 }) => {
+  if (!isOptionalNumberOrString(limit)) {
+    return false;
+  }
   const movieNight = getSocketMovieNightState(socketId);
   const runoffPoll = createApprovalPollRunoff({
     movieNight,

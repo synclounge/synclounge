@@ -48,7 +48,9 @@ const validState = {
 const join = async (socket, roomId) => {
   const result = waitForEvent(socket, 'joinResult');
   socket.emit('join', { roomId, ...validState, media: null });
-  assert.equal((await result).success, true);
+  const joined = await result;
+  assert.equal(joined.success, true);
+  return joined;
 };
 
 const assertHealthy = async () => {
@@ -134,4 +136,72 @@ test('legitimate joins and playback updates still propagate', async () => {
   await assertHealthy();
   sender.disconnect();
   receiver.disconnect();
+});
+
+test('malformed nominations and ballots are rejected and valid poll actions still work', async (t) => {
+  const roomId = 'nomination-and-vote-validation';
+  const socket = await connect();
+  t.after(() => socket.disconnect());
+  const initial = await join(socket, roomId);
+  const observer = await connect();
+  t.after(() => observer.disconnect());
+  await join(observer, roomId);
+
+  const assertStateUnchanged = async (expectedState) => {
+    // The chat relay confirms preceding events from this socket were handled.
+    const marker = waitForEvent(observer, 'newMessage');
+    socket.emit('sendMessage', 'State check');
+    await marker;
+    assert.deepEqual((await join(observer, roomId)).movieNight, expectedState);
+    assert.equal(socket.connected, true, 'sender stays connected');
+    assert.equal(observer.connected, true, 'observer stays connected');
+    await assertHealthy();
+  };
+
+  const changeState = (eventName, data) => {
+    const state = waitForEvent(socket, 'movieNightState');
+    socket.emit(eventName, data);
+    return state;
+  };
+
+  socket.emit('movieNightAddNomination', { title: 'Bad year', year: [2026] });
+  socket.emit('movieNightAddNomination', { title: 'Bad duration', duration: { seconds: 60 } });
+  await assertStateUnchanged(initial.movieNight);
+  const first = await changeState('movieNightAddNomination', {
+    title: 'First pick', year: '2026', duration: 60000,
+  });
+  assert.deepEqual(first.nominations, [{
+    id: 1, source: 'manual', title: 'First pick', year: 2026, duration: 60000,
+  }]);
+
+  socket.emit('movieNightRemoveNomination', [1]);
+  const second = await changeState('movieNightAddNomination', { title: 'Second pick' });
+  assert.equal(second.nominations.length, 2);
+  await changeState('movieNightAddNomination', { title: 'Third pick' });
+
+  const opened = await changeState('movieNightStartApprovalPollFromNominations');
+  const [firstPick, secondPick] = opened.activePoll.candidates;
+  assert.deepEqual([firstPick.title, secondPick.title], ['First pick', 'Second pick']);
+
+  socket.emit('movieNightSetPollApproval', { candidateId: [firstPick.id], approved: true });
+  socket.emit('movieNightSetPollApproval', { candidateId: { id: firstPick.id }, approved: true });
+  socket.emit('movieNightSetPollApproval', { candidateId: firstPick.id, approved: [] });
+  await assertStateUnchanged(opened);
+  const voted = await changeState('movieNightSetPollApproval', {
+    candidateId: String(secondPick.id), approved: true,
+  });
+  assert.deepEqual(voted.activePoll.votesBySocketId, { [socket.id]: [secondPick.id] });
+
+  const revoked = await changeState('movieNightSetPollApproval', {
+    candidateId: secondPick.id, approved: false,
+  });
+  assert.deepEqual(revoked.activePoll.votesBySocketId, {});
+
+  const closed = await changeState('movieNightClosePoll');
+  assert.equal(closed.activePoll.status, 'closed');
+  socket.emit('movieNightStartPollRunoff', { limit: [2] });
+  const runoff = await changeState('movieNightStartPollRunoff', { limit: '3' });
+  assert.equal(runoff.activePoll.source, 'runoff');
+  assert.equal(runoff.activePoll.candidates.length, 3);
+  await assertHealthy();
 });

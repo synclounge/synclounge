@@ -611,14 +611,18 @@ const movieNightSetPollApproval = ({ server, socket, data }) => {
     return;
   }
 
+  if (!isObjectPayload(data)) {
+    return;
+  }
+
   emitMovieNightStateIfChanged({
     server,
     socket,
     actionName: 'movieNightSetPollApproval',
     change: () => setMovieNightPollApproval({
       socketId: socket.id,
-      candidateId: data && data.candidateId,
-      approved: Boolean(data && data.approved),
+      candidateId: data.candidateId,
+      approved: data.approved,
     }),
   });
 };
@@ -640,6 +644,10 @@ const movieNightClosePoll = ({ server, socket }) => {
 const movieNightStartPollRunoff = ({ server, socket, data }) => {
   if (!isUserInARoom(socket.id) || !isUserHost(socket.id)) {
     socket.disconnect(true);
+    return;
+  }
+
+  if (data != null && !isObjectPayload(data)) {
     return;
   }
 
