@@ -1,24 +1,30 @@
 # Sync-A-Rama Roadmap
 
-This roadmap records product direction rather than fixed release dates. Priorities may change as beta testing reveals reliability, usability, and deployment needs.
+## In regular use
 
-## Current status
+Sync-A-Rama replaced the group's SyncLounge instance and has been its primary
+movie-night application for months. The group regularly uses synchronized
+playback, nominations, approval voting, playlists, and the detached Host
+Controller. The group runs the published Docker image.
 
-Sync-A-Rama is currently a Plex-backed beta focused on reliable weekly group movie nights.
+Plex remains the sole supported media backend and the required sign-in for
+participants. Each participant needs existing access to the selected item's
+originating server and library. The room and controller workflows should stay
+familiar as the app evolves. See [current implementation](current-implementation.md)
+for the supported feature set and deployment status.
 
-The current beta includes synchronized playback, Host Controller support, Auto-Host, nominations, approval and runoff voting, and host-managed playlists.
+## Near-term priorities
 
-Plex is the only implemented media-server backend today.
+- Fix recurring playback, reconnect, voting, playlist, and controller problems
+  reported during regular sessions.
+- Keep the existing Docker publishing workflow compatible. Confirm the deployed
+  image reference and rollback procedure before documenting them. Improve
+  regression checks around the shipped image and the group's normal room flow.
+- Complete final visual branding where legacy bundled assets remain, and define
+  stable-release checkpoints for playback reliability, packaging, and operator
+  documentation.
 
-## Near-term beta priorities
-
-- Stabilize the existing Plex-backed experience through real group testing.
-- Fix playback, synchronization, host-transfer, voting, and playlist regressions.
-- Complete release packaging, operator documentation, and final visual branding.
-- Define practical beta and stable-release checkpoints.
-- Keep shared room and synchronization behavior separate from backend-specific code where feasible.
-
-## Media-server backend direction
+## Accepted media-server backend direction
 
 Sync-A-Rama is intended eventually to support these selectable media-server backends:
 
@@ -26,7 +32,8 @@ Sync-A-Rama is intended eventually to support these selectable media-server back
 - Jellyfin
 - Emby
 
-Jellyfin and Emby are planned first-class backends, not merely possible third-party integrations. They are not implemented yet, and this roadmap does not assign them a release date.
+Jellyfin and Emby are accepted as future first-class backends. Plex remains the
+only implemented backend, and the roadmap assigns no release dates.
 
 Backend-specific responsibilities should progressively be isolated behind shared interfaces or adapters. These responsibilities include:
 
@@ -62,18 +69,48 @@ Sync-A-Rama does not create, broker, or temporarily grant library access during 
 
 Each selected item has an originating server and library. The supported playback model assumes that every participant can access that originating source.
 
-Adding Jellyfin or Emby support means allowing shared sources to be provided through those backends. It does not by itself commit Sync-A-Rama to a decentralized room model in which every participant routinely uses an unrelated private backend.
+Adding Jellyfin or Emby support means allowing shared sources to be provided
+through those backends. Mixed-backend rooms and a decentralized model in which
+participants routinely use unrelated private sources are outside the immediate
+scope.
 
-## Exploratory fallback matching
+## Inherited Plex fallback matching
 
 The inherited Plex client currently makes a best-effort attempt to find a matching copy on another Plex server already available to a participant when the originating item cannot be used.
 
 The current matcher searches by title and applies a basic heuristic using title, parent title, grandparent title, and media type. It has no documented confidence threshold or dedicated regression coverage, and its reliability has not been established in group use.
 
-This fallback is therefore an unsupported safety net rather than a promised capability. Sync-A-Rama may evaluate whether it can be made reliable enough to improve, but only if real beta experience demonstrates sufficient value. No implementation effort or cross-backend fallback support is currently committed.
+This fallback remains an unsupported safety net. Improvements depend on
+demonstrated value in regular group sessions. Cross-backend fallback support
+and changes to the existing matcher have no implementation commitment.
 
 ## Compatibility and scope
 
-Existing legacy compatibility identifiers do not prevent this roadmap. They should be migrated only through deliberate compatibility work rather than broad renaming.
+Keep legacy package, configuration, and protocol identifiers until a deliberate
+compatibility migration is warranted.
 
-Planned support does not mean that every backend will expose identical capabilities. Sync-A-Rama may need to document backend-specific limitations while maintaining consistent room behavior whenever possible.
+Backends may expose different capabilities. Document backend-specific limits
+and keep room behavior consistent wherever practical.
+
+## Exploratory directions
+
+- **Spontaneous YouTube playback.** During an existing room session, the host
+  pastes a public YouTube URL and participants watch through YouTube's official
+  embedded player. Feasibility depends on embed availability, browser autoplay
+  restrictions, synchronization and recovery after ad breaks, and differences
+  among signed-out, free, and Premium viewers. Keep the existing Plex sign-in
+  flow and assess whether playback works without an additional required sign-in.
+- **Auto Mode.** Explore curated playback that activates based on who is present,
+  with manual host overrides.
+- **Channel/Broadcast Mode.** Explore scheduled programming, including playback
+  of externally supplied HLS-compatible streams.
+- **Interactive features.** Explore additional poll formats, timers, blind
+  voting, games, and other room activities. These remain deferred for delivery.
+- **Administrator-supplied media.** Explore generic ingestion of media supplied
+  by an administrator as a separate architectural concept. Media extraction and
+  download tooling are outside its scope.
+
+## Deferred work
+
+Library-wide polls, dedicated local accounts, anonymous access, and voting-only
+access remain deferred, alongside the interactive features listed above.

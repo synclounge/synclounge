@@ -1,12 +1,16 @@
-# Sync-A-Rama Beta Readiness
+# Sync-A-Rama Beta Readiness and Regression Checklist
 
-This checklist defines what should be true before trying Sync-A-Rama with the regular group.
+This checklist was written before the group's initial rollout. Sync-A-Rama
+is now the group's primary movie-night application and has been in regular use
+for months. Use these checks for targeted regression testing. Unchecked boxes
+are historical and do not indicate features the group has never used. See
+[current implementation](current-implementation.md) for deployment status.
 
-## Current beta constraints
+## Current constraints
 
 Sync-A-Rama currently inherits SyncLounge's Plex authentication model.
 
-Every beta participant must sign in with Plex credentials. For supported
+Every participant must sign in with Plex credentials. For supported
 playback, each participant must already have Plex access to the originating
 server/library for every item the group plans to watch. Sync-A-Rama does not
 currently support anonymous guests, local-only guest accounts, or voting-only
@@ -16,8 +20,8 @@ The inherited Plex client may attempt to find a matching copy on another Plex
 server already available to the participant. This is an unverified,
 best-effort safety net and is not part of the supported beta workflow.
 
-Because of this, real guest joining, guest voting clarity, host transfer between
-users, and multi-household sync require additional Plex-authenticated testers.
+Regression checks for participant joining, voting, host transfer, and
+multi-household sync use Plex-authenticated participants.
 
 
 ## Public room trust boundary
@@ -111,7 +115,7 @@ These checks require at least two Plex-authenticated users.
 
 ## Smoke checks
 
-Run before a beta session:
+Run when validating a change locally:
 
     git status --short
 
