@@ -80,7 +80,7 @@ const emitMovieNightStateIfChanged = ({
   }
 
   if (change()) {
-    emitMovieNightStateToRoom({ server, socketId: socket.id });
+    emitMovieNightStateToRoom({ server, roomId: getUserRoomId(socket.id) });
   }
 };
 

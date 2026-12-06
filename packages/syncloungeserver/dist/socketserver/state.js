@@ -308,8 +308,20 @@ const getJoinData = ({
 };
 exports.getJoinData = getJoinData;
 const removeUser = socketId => {
-  rooms.get(getUserRoomId(socketId)).users["delete"](socketId);
+  const {
+    users,
+    movieNight
+  } = getUserRoom(socketId);
+  users["delete"](socketId);
   socketRoomId["delete"](socketId);
+  const {
+    activePoll
+  } = movieNight;
+  if ((activePoll === null || activePoll === void 0 ? void 0 : activePoll.status) === 'open' && activePoll.votesBySocketId[socketId]) {
+    delete activePoll.votesBySocketId[socketId];
+    return true;
+  }
+  return false;
 };
 exports.removeUser = removeUser;
 const removeRoom = roomId => {

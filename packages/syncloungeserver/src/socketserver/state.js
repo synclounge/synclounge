@@ -313,8 +313,17 @@ export const getJoinData = ({ roomId, socketId }) => {
 };
 
 export const removeUser = (socketId) => {
-  rooms.get(getUserRoomId(socketId)).users.delete(socketId);
+  const { users, movieNight } = getUserRoom(socketId);
+  users.delete(socketId);
   socketRoomId.delete(socketId);
+
+  const { activePoll } = movieNight;
+  if (activePoll?.status === 'open' && activePoll.votesBySocketId[socketId]) {
+    delete activePoll.votesBySocketId[socketId];
+    return true;
+  }
+
+  return false;
 };
 
 export const removeRoom = (roomId) => {

@@ -65,12 +65,12 @@ export const emitToSocketRoom = ({
   });
 };
 
-export const emitMovieNightStateToRoom = ({ server, socketId }) => {
-  emitToSocketRoom({
+export const emitMovieNightStateToRoom = ({ server, roomId }) => {
+  emitToRoom({
     server,
-    socketId,
+    roomId,
     eventName: 'movieNightState',
-    data: getMovieNightState(getUserRoomId(socketId)),
+    data: getMovieNightState(roomId),
   });
 };
 
@@ -86,7 +86,7 @@ export const announceNewHost = ({ server, roomId, hostId }) => {
 export const removeUserAndUpdateRoom = ({ server, socketId }) => {
   const roomId = getUserRoomId(socketId);
 
-  removeUser(socketId);
+  const ballotRemoved = removeUser(socketId);
 
   if (isRoomEmpty(roomId)) {
     log('Removing room:', roomId);
@@ -123,6 +123,10 @@ export const removeUserAndUpdateRoom = ({ server, socketId }) => {
         id: socketId,
       },
     });
+  }
+
+  if (ballotRemoved) {
+    emitMovieNightStateToRoom({ server, roomId });
   }
 
   return roomId;

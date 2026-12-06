@@ -205,3 +205,109 @@ test('malformed nominations and ballots are rejected and valid poll actions stil
   assert.equal(runoff.activePoll.candidates.length, 3);
   await assertHealthy();
 });
+
+const changePollState = (sender, observer, eventName, data) => {
+  const state = waitForEvent(observer, 'movieNightState');
+  sender.emit(eventName, data);
+  return state;
+};
+
+const setupApprovalPoll = async (t, roomId) => {
+  const connectToRoom = async () => {
+    const socket = await connect();
+    t.after(() => socket.disconnect());
+    await join(socket, roomId);
+    return socket;
+  };
+
+  const host = await connectToRoom();
+  const voter = await connectToRoom();
+  const otherVoter = await connectToRoom();
+
+  for (const title of ['First pick', 'Second pick', 'Third pick']) {
+    await changePollState(host, host, 'movieNightAddNomination', { title });
+  }
+  const opened = await changePollState(host, host, 'movieNightStartApprovalPollFromNominations');
+  const [first, second, third] = opened.activePoll.candidates;
+  const approve = (socket, candidate) => changePollState(socket, host, 'movieNightSetPollApproval', {
+    candidateId: candidate.id, approved: true,
+  });
+  await approve(otherVoter, second);
+  const voted = await approve(voter, third);
+  // The chat marker arrives after the earlier poll broadcasts on this socket.
+  const ready = waitForEvent(otherVoter, 'newMessage');
+  host.emit('sendMessage', 'Ballots are ready');
+  await ready;
+  assert.deepEqual(voted.activePoll.votesBySocketId, {
+    [otherVoter.id]: [second.id],
+    [voter.id]: [third.id],
+  });
+
+  return {
+    host, voter, otherVoter, connectToRoom, approve, first, second, third, voted,
+  };
+};
+
+for (const departure of ['disconnect', 'room switch', 'kick']) {
+  test(`an open ballot is removed and broadcast after ${departure}`, async (t) => {
+    const {
+      host, voter, otherVoter, connectToRoom, approve, second, third, voted,
+    } = await setupApprovalPoll(t, `open-ballot-${departure}`);
+    const oldId = voter.id;
+    const hostUpdate = waitForEvent(host, 'movieNightState');
+    const otherVoterUpdate = waitForEvent(otherVoter, 'movieNightState');
+
+    if (departure === 'disconnect') {
+      voter.disconnect();
+    } else if (departure === 'room switch') {
+      const newRoom = await join(voter, 'ballot-switch-destination');
+      assert.equal(newRoom.movieNight.activePoll, null);
+    } else {
+      const kicked = waitForEvent(voter, 'kicked');
+      const disconnected = waitForEvent(voter, 'disconnect');
+      host.emit('kick', oldId);
+      await kicked;
+      await disconnected;
+    }
+
+    const expected = {
+      ...voted,
+      activePoll: { ...voted.activePoll, votesBySocketId: { [otherVoter.id]: [second.id] } },
+    };
+    assert.deepEqual(await Promise.all([hostUpdate, otherVoterUpdate]), [expected, expected]);
+
+    if (departure === 'disconnect') {
+      const reconnected = await connectToRoom();
+      assert.notEqual(reconnected.id, oldId);
+      const revoted = await approve(reconnected, third);
+      assert.deepEqual(revoted.activePoll.votesBySocketId, {
+        [otherVoter.id]: [second.id],
+        [reconnected.id]: [third.id],
+      });
+    }
+  });
+}
+
+test('departures preserve closed ballots and their runoff ranking', async (t) => {
+  const {
+    host, voter, otherVoter, approve, first, third,
+  } = await setupApprovalPoll(t, 'closed-ballot-departure');
+  await approve(host, first);
+  await approve(otherVoter, third);
+  const closed = await changePollState(host, host, 'movieNightClosePoll');
+  assert.equal(closed.activePoll.status, 'closed');
+
+  const left = waitForEvent(host, 'userLeft');
+  voter.disconnect();
+  await left;
+  const observer = await connect();
+  t.after(() => observer.disconnect());
+  // A fresh join receives the authoritative closed result after the departure.
+  assert.deepEqual((await join(observer, 'closed-ballot-departure')).movieNight, closed);
+
+  const runoff = await changePollState(host, observer, 'movieNightStartPollRunoff', { limit: 2 });
+  assert.equal(runoff.activePoll.sourcePollId, closed.activePoll.id);
+  assert.deepEqual(runoff.activePoll.candidates.map(({ id }) => id), [third.id, first.id]);
+  assert.deepEqual(runoff.activePoll.votesBySocketId, {});
+  assert.deepEqual(runoff.nominations, closed.nominations);
+});
