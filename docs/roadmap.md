@@ -49,7 +49,7 @@ Backend-specific responsibilities should progressively be isolated behind shared
 
 Common room state, synchronization, nominations, voting, playlists, and host-transfer behavior should remain backend-neutral wherever practical.
 
-## Planned progression
+## External media-server backend progression
 
 A likely development sequence is:
 
@@ -92,6 +92,29 @@ compatibility migration is warranted.
 Backends may expose different capabilities. Document backend-specific limits
 and keep room behavior consistent wherever practical.
 
+## Native media serving
+
+Native media serving is an accepted future direction. Sync-A-Rama would
+discover, register, inspect, and serve files from administrator-configured
+storage while reusing room synchronization and playback controls. This
+direction carries no release date or implementation authorization.
+
+1. Maintain the existing Plex-backed application and preserve the provider
+   abstraction strategy and the Jellyfin and Emby plans.
+2. Develop provider-independent media serving when prioritized.
+3. Establish and verify one admission and playback pipeline for native library
+   files and any future temporary files.
+4. Reassess temporary playback once that foundation exists.
+5. Consider optional external acquisition only after the preceding architectural
+   and security requirements are satisfied.
+
+**Temporary playback and external acquisition are deferred** pending a
+sufficiently developed native serving and validation foundation and verified
+security controls. The uncommitted `feat/temporary-media-poc` is retained as
+research. Its automated tests passed, and two-browser playback remains
+unverified. The prototype is outside beta, production, and published-image
+scope. See [native media architecture](syncarama-architecture-notes.md#future-native-media-serving).
+
 ## Exploratory directions
 
 - **Spontaneous YouTube playback.** During an existing room session, the host
@@ -106,9 +129,6 @@ and keep room behavior consistent wherever practical.
   of externally supplied HLS-compatible streams.
 - **Interactive features.** Explore additional poll formats, timers, blind
   voting, games, and other room activities. These remain deferred for delivery.
-- **Administrator-supplied media.** Explore generic ingestion of media supplied
-  by an administrator as a separate architectural concept. Media extraction and
-  download tooling are outside its scope.
 
 ## Deferred work
 

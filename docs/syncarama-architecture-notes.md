@@ -283,3 +283,95 @@ environment:
   BRANDING_SHOW_NAME: "false"
   BRANDING_ADVANCED_JOIN_SHOW_NAME: "true"
 ```
+
+## Future native media serving
+
+Native serving would give Sync-A-Rama a way to play administrator-supplied
+media independently of external media servers. Plex remains the current
+authentication and playback backend. This direction preserves the planned
+Plex abstraction and first-class Jellyfin and Emby support. Existing external
+backends retain their originating-source permissions.
+
+- Discover and register media from administrator-configured paths inside
+  the container. Use dedicated Docker volumes or bind mounts outside the
+  public static directory.
+- Inspect metadata and streams, authorize media access, and serve
+  browser-compatible video with seeking and HTTP byte-range support.
+- Use direct playback for supported formats. Allow remuxing or transcoding
+  when needed and supported. Reuse room synchronization and playback controls.
+
+### Common media admission and playback
+
+Native library files and temporary acquisitions use the same admission,
+authorization, and playback pipeline. Use a maintained inspector such as
+[FFprobe](https://ffmpeg.org/ffprobe.html) to identify container, stream, codec,
+and metadata properties. Apply structural and supported-media checks to decide
+whether a file can play directly, needs a supported conversion, or must be
+rejected. A valid file requiring conversion is a distinct outcome. A successful
+probe reports media properties and leaves residual parser and decoder risks.
+
+Keep externally acquired files in quarantine until acquisition has completed
+and the common pipeline has admitted the asset. If inspection fails, is
+interrupted, or cannot establish that the file meets supported requirements,
+reject it and keep it inaccessible to participants. Promptly delete the
+rejected temporary file and retry or recover failed cleanup after errors or
+restarts. Publish only successfully admitted output.
+
+For administrator-managed library files, failed admission makes the asset
+unavailable for playback but must never delete or modify the source file.
+Automatic deletion of rejected media applies only to temporary files managed
+by Sync-A-Rama.
+
+Use maintained inspection and playback dependencies. Isolate inspection and
+optional conversion from the application and acquisition process. Restrict
+filesystem permissions and bound file sizes, storage, processing, and serving
+resources. Keep approved assets separate from writable staging. If a separate
+adapter container needs a shared workspace, give it access to staging only
+and give the serving process read access to approved media. Define retention
+and cleanup for completed, expired, failed, and orphaned temporary assets.
+
+### Optional external acquisition
+
+A future, source-agnostic adapter would accept an acquisition request and
+return a completed file through a defined handoff. The administrator installs
+and configures the adapter separately. The adapter acquires the file.
+Sync-A-Rama coordinates the request and owns admission, serving, and expiry.
+The core application can run without an adapter.
+
+Acquisition is disabled by default. Availability requires explicit
+`trusted_mode: true`, a separate enabled acquisition flag, a working and
+correctly configured administrator-installed adapter, and verified filesystem,
+isolation, authorization, and security prerequisites. Enforce this gate on the
+server and fail closed if any prerequisite is missing or invalid. Ordinary
+media serving and Plex playback remain available when acquisition is disabled.
+
+`trusted_mode` is for private groups whose administrator knows and trusts
+everyone invited. The administrator controls access to the instance and
+decides whom to invite. Trusted mode can allow broader participant controls,
+but room and action authorization still apply. The feature rules may authorize
+legitimate room hosts, including hosts who receive authority through normal
+transfers. Trusted mode supplies no independent identity verification or
+assurance about files, URLs, dependencies, software, or external services.
+
+Apply established [SSRF protections](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+to URL acquisition. Permit explicit URL schemes, validate resolved
+destinations and redirects, block access to internal or protected networks,
+and bound downloads, timeouts, and resource use. Enforce these controls at the
+network boundary as well as in URL handling. Isolate the acquisition process
+from Plex credentials, application secrets, and unrelated host files.
+
+### Research status and beta gate
+
+The uncommitted `feat/temporary-media-poc` experiment serves one
+administrator-supplied MP4. Automated tests passed. Two-browser playback
+remains unverified, and the experiment is outside beta, production, and
+published-image scope.
+
+Temporary playback and acquisition are deferred until the common native
+media-serving and admission foundation exists and its security requirements
+are verified. Before any beta, verify default-disabled and fail-closed
+behavior, room and asset authorization, processing isolation, workspace
+permissions and cleanup, URL and egress controls if acquisition is enabled,
+browser playback, and ordinary Plex regressions. Use the prior security
+assessment as a threat and acceptance checklist under this architecture and
+the private-group meaning of trusted mode.
