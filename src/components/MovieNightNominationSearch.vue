@@ -45,8 +45,11 @@
         <v-list-item
           dense
           v-bind="attrs"
-          v-on="on"
-          @click="nominate(item)"
+          :inactive="isNominated(item)"
+          :ripple="!isNominated(item)"
+          :tabindex="isNominated(item) ? -1 : 0"
+          @mousedown="on.mousedown"
+          @click="nominate(item, on.click)"
         >
           <v-list-item-avatar
             height="42"
@@ -71,13 +74,20 @@
             v-if="isNominated(item) || canAddToPlaylist(item)"
             class="flex-row align-center"
           >
-            <v-icon
+            <span
               v-if="isNominated(item)"
-              color="primary"
-              class="mr-1"
+              class="text-caption text--secondary d-flex align-center"
             >
-              check
-            </v-icon>
+              <v-icon
+                small
+                color="primary"
+                class="mr-1"
+                aria-hidden="true"
+              >
+                check
+              </v-icon>
+              Already nominated
+            </span>
 
             <span
               v-if="canAddToPlaylist(item) && isInPlaylist(item)"
@@ -233,10 +243,13 @@ export default {
       return nominatableTypes.includes(item.type);
     },
 
-    nominate(item) {
-      if (!this.isNominatable(item) || !this.canSendNomination) {
+    nominate(item, selectResult) {
+      if (!this.isNominatable(item) || !this.canSendNomination || this.isNominated(item)) {
         return;
       }
+
+      // Vuetify selection also updates the search text.
+      selectResult();
 
       if (this.isControllerWindow) {
         postMovieNightControllerMessage({
