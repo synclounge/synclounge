@@ -1,10 +1,43 @@
 # Sync-A-Rama Beta Readiness and Regression Checklist
 
-This checklist was written before the group's initial rollout. Sync-A-Rama
-is now the group's primary movie-night application and has been in regular use
-for months. Use these checks for targeted regression testing. Unchecked boxes
-are historical and do not indicate features the group has never used. See
-[current implementation](current-implementation.md) for deployment status.
+Use the milestone checklist to track pending beta validation and the general
+checklists to guide regression testing. See
+[current implementation](current-implementation.md) for supported features.
+
+## Testing policy
+
+- **Alpha** focuses on architecture and implementation review, automated
+  regression coverage, security, authorization, build validation, protocol
+  compatibility, and targeted critical smoke tests. Use manual alpha testing
+  when automated validation cannot adequately address a significant risk.
+- **Beta** covers routine manual interface testing, usability, and complete
+  real-world movie-night workflows whenever practical. Use a separately
+  deployed, published Docker image for beta testing. Reserve development
+  environments for development and alpha testing. See the
+  [beta tester quick start](beta-tester-quick-start.md).
+- **Validation workflow** uses local checks. Work can proceed when automated
+  GitHub checks are absent.
+
+## Pending room-item adapter beta validation
+
+Media Backend Abstraction 01 was alpha-accepted and merged at `f7f9aee7`.
+The following checks are pending on a published beta image that includes the
+milestone. Each checkbox records an expected behavior to verify in a beta session.
+Record any failures found during validation as defects.
+
+- [ ] Verify guest permissions with independently authorized Plex accounts.
+  Guests with access to the originating server and library can join, nominate,
+  and vote. Host-only controls remain restricted to the host.
+- [ ] Run an approval poll, have participants approve and unapprove candidates,
+  then promote a playable result to the playlist.
+- [ ] Submit nominations and playlist items from the detached Host Controller.
+  Transfer host control and verify the previous controller shows its inactive
+  warning, hides or disables host controls, and cannot change room state.
+- [ ] Verify playback stays synchronized across participants.
+- [ ] With auto-play enabled, let a playlist item end naturally and verify the
+  next item starts automatically.
+- [ ] With auto-play enabled and another item queued, press Stop and verify
+  playback stays stopped without advancing the playlist.
 
 ## Current constraints
 
@@ -32,7 +65,7 @@ The server now applies Sync-A-Rama-specific safety limits before rebroadcasting 
 
 These caps and rate limits protect nomination, poll, vote, playlist, and chat state from unbounded growth in public-room beta use. They are not a replacement for full server-side Plex authorization or token validation, which remains out of scope for the current beta architecture.
 
-The beta server also intentionally allows cross-origin HTTP and Socket.IO access for self-hosted deployments, alternate LAN hostnames, and reverse-proxy setups. This CORS policy is a compatibility choice, not an authentication boundary; room names and room URLs should still be treated as shareable access paths rather than private secrets.
+The beta server allows cross-origin HTTP and Socket.IO access for self-hosted deployments, alternate LAN hostnames, and reverse-proxy setups. Share actual room names and URLs only with intended participants. Room links provide a way to join and carry no authentication guarantee.
 
 ## Core room flow
 
@@ -113,23 +146,10 @@ These checks require at least two Plex-authenticated users.
 - [ ] Runtime config uses the Sync-A-Rama name and the temporary legacy bundled image/favicon until final assets are supplied.
 - [ ] No obvious user-facing SyncLounge branding remains in normal flow.
 
-## Smoke checks
+## Local alpha smoke checks
 
-Run when validating a change locally:
-
-    git status --short
-
-    docker exec -it movienight-dev sh -lc 'cd /workspace/movienight && npm run build >/tmp/syncarama-build.log 2>&1; code=$?; tail -80 /tmp/syncarama-build.log; exit $code'
-
-    ./scripts/check-syncarama-socket-state.sh
-
-    curl -s http://127.0.0.1:8092/health; echo
-
-Expected:
-
-    DONE  Build complete. The dist directory is ready to be deployed.
-    PASS: Sync-A-Rama playlist, poll, Auto-Host, and host-transfer state verified
-    {"load":"low"}
+See the [local development and alpha smoke checks](../README.md#local-development-and-alpha-smoke-checks)
+when validating changes locally.
 
 ## Known beta limitations
 

@@ -2,7 +2,7 @@
 
 ## Project identity
 
-This repository is Sync-A-Rama, a fork/rebrand/extension of SyncLounge for weekly group movie nights.
+This repository is Sync-A-Rama, a fork, rebrand, and extension of SyncLounge for group movie nights.
 
 Sync-A-Rama still uses much of the SyncLounge architecture, package naming, and Plex authentication flow. Do not assume old SyncLounge names are automatically wrong, but do flag obvious remaining user-facing SyncLounge branding.
 
@@ -16,9 +16,11 @@ Sync-A-Rama still uses much of the SyncLounge architecture, package naming, and 
 
 Run npm/node commands inside the project dev container when one is being used, unless explicitly instructed otherwise.
 
-Example build command:
+Set `DEV_CONTAINER` to the configured development container name and
+`CONTAINER_CHECKOUT` to the checkout path inside it before running the example
+build commands.
 
-    docker exec -it <dev-container-name> sh -lc 'cd /workspace/movienight && npm run build'
+    docker exec -it -w "$CONTAINER_CHECKOUT" "$DEV_CONTAINER" npm run build
 
 A typical dev container startup command runs npm ci, then npm run build, then node server.js with the configured port. After a container restart, the app may be unavailable until install/build/startup completes.
 
@@ -35,6 +37,20 @@ A typical dev container startup command runs npm ci, then npm run build, then no
 - Keep code and documentation changes in separate commits when practical.
 - Ask before changing authentication, deployment, Docker packaging, or host-transfer behavior.
 
+## Public disclosure review
+
+Before committing or publishing changes, review the diff and any publication
+text or assets for disclosure. Review documentation, source comments, test
+fixtures, example configurations, screenshots and other assets, commit
+messages, pull request descriptions, and release notes.
+
+Keep personal information, credentials, private room and Plex identifiers,
+private infrastructure and deployment details, and private operational records
+out of public contributions. Never reintroduce previously sanitized private
+information. Use synthetic identifiers and reserved example domains where
+appropriate. Preserve legitimate contributor attribution, public project
+identifiers, product defaults, and necessary compatibility identifiers.
+
 ## Verification
 
 Before and after meaningful changes, prefer these checks:
@@ -42,11 +58,13 @@ Before and after meaningful changes, prefer these checks:
     git status --short
     git log --oneline -8
 
-    docker exec -it <dev-container-name> sh -lc 'cd /workspace/movienight && npm run build >/tmp/syncarama-build.log 2>&1; code=$?; tail -80 /tmp/syncarama-build.log; exit $code'
+    docker exec -it -w "$CONTAINER_CHECKOUT" "$DEV_CONTAINER" npm run build
 
-    ./scripts/check-syncarama-socket-state.sh
+    curl -fsS "${APP_URL%/}/health"
 
-    curl -s http://127.0.0.1:8092/health; echo
+Use the configured application URL for `APP_URL`. See the
+[local smoke checks](README.md#local-development-and-alpha-smoke-checks) to
+run the socket check against the configured development environment.
 
 Expected results:
 
@@ -56,7 +74,7 @@ Expected results:
 
 If server source changes under packages/syncloungeserver/src, also run:
 
-    docker exec -it <dev-container-name> sh -lc 'cd /workspace/movienight/packages/syncloungeserver && npm run build'
+    docker exec -it -w "$CONTAINER_CHECKOUT/packages/syncloungeserver" "$DEV_CONTAINER" npm run build
 
 When server source changes are made, commit both the source files and generated packages/syncloungeserver/dist files.
 
@@ -165,7 +183,7 @@ Do not assume Docker packaging is production-ready without testing:
 - browser load
 - socket smoke behavior where applicable
 
-The server package default port is currently 8088. The dev environment commonly uses 8092. Docker Compose or reverse proxy configuration may map an external port to the container's internal port.
+The server package default port is 8088. Docker Compose or reverse proxy configuration may map an external port to the container's internal port.
 
 ## Development style
 

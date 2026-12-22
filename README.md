@@ -53,21 +53,30 @@ The main host/player window remains the real room participant and playback ident
 - [Host Controller browser](docs/host-controller-browser.md)
 - [Architecture notes](docs/syncarama-architecture-notes.md)
 
-## Local development and beta smoke checks
+## Local development and alpha smoke checks
 
-The current dev environment commonly serves Sync-A-Rama on port `8092` while the underlying server package default remains `8088`.
-
-Run the preferred beta checks from the repository root:
+Run the local alpha checks from the repository root. For a containerized build,
+set `DEV_CONTAINER` to the development container name and `CONTAINER_CHECKOUT`
+to the checkout path inside it. Set `APP_URL` to the base URL that the host
+shell can reach. For beta sessions using a published Docker image, see the
+[beta readiness checklist](docs/beta-readiness.md#testing-policy).
 
 ```sh
 git status --short
 git log --oneline -8
-docker exec -it movienight-dev sh -lc 'cd /workspace/movienight && npm run build >/tmp/syncarama-build.log 2>&1; code=$?; tail -80 /tmp/syncarama-build.log; exit $code'
-./scripts/check-syncarama-socket-state.sh
-curl -s http://127.0.0.1:8092/health; echo
+docker exec -it -w "$CONTAINER_CHECKOUT" "$DEV_CONTAINER" npm run build
+curl -fsS "${APP_URL%/}/health"
 ```
 
-Expected successful output includes:
+Run the socket smoke check when the development container name and checkout
+path match the script's current defaults. Set `SOCKET_APP_URL` to the base URL
+reachable from inside that container.
+
+```sh
+APP_URL="$SOCKET_APP_URL" ./scripts/check-syncarama-socket-state.sh
+```
+
+Expected successful output from the build, socket, and health checks includes:
 
 ```text
 DONE  Build complete. The dist directory is ready to be deployed.
@@ -81,13 +90,13 @@ The root Dockerfile and package layout predate the Sync-A-Rama fork. They may st
 
 Do not rename package names such as `synclounge` or `syncloungeserver` just for branding. They remain part of the current technical architecture.
 
-By default, the server package listens on port `8088`. The beta dev environment commonly runs `node server.js --port 8092`, and deployments may map an external port to the container's internal port.
+By default, the server package listens on port `8088`. For example, run `node server.js --port 8092` to use a different port. Deployments may map an external port to the container's internal port.
 
 Environment variables can override defaults from `config/defaults.js`. Nested objects and arrays can be passed as JSON strings, for example:
 
 ```sh
 AUTHENTICATION='{"mechanism":"plex","type":["server"],"authorized":["MACHINE_ID"]}'
-SERVERS='[{"name":"My Server","location":"Mothership","url":"https://myserver.com","image":"https://myserver.com/myimage.jpg"}]'
+SERVERS='[{"name":"Example Server","location":"Example Region","url":"https://syncarama.example.com","image":"https://syncarama.example.com/example-logo.png"}]'
 ```
 
 ### Reverse proxy example

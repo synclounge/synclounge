@@ -1,6 +1,6 @@
 # What's New in Sync-A-Rama Compared to SyncLounge
 
-Sync-A-Rama is a fork, rebrand, and extension of SyncLounge. It preserves the core SyncLounge idea of synchronized Plex playback in shared rooms, then adds group decision-making and host workflow tools for weekly movie nights.
+Sync-A-Rama is a fork, rebrand, and extension of SyncLounge. It preserves the core SyncLounge idea of synchronized Plex playback in shared rooms, then adds group decision-making and host workflow tools for movie nights.
 
 SyncLounge focused primarily on helping people watch Plex media together in sync. Sync-A-Rama builds around that playback experience by adding nomination, voting, playlist, and host-control features so a group can decide what to watch, line up media, and manage playback from a clearer host workflow.
 
@@ -27,7 +27,7 @@ The server now applies Sync-A-Rama-specific safety limits before rebroadcasting 
 
 These caps and rate limits protect nomination, poll, vote, playlist, and chat state from unbounded growth in public-room beta use. They are not a replacement for full server-side Plex authorization or token validation, which remains out of scope for the current beta architecture.
 
-The beta server also intentionally allows cross-origin HTTP and Socket.IO access for self-hosted deployments, alternate LAN hostnames, and reverse-proxy setups. This CORS policy is a compatibility choice, not an authentication boundary; room names and room URLs should still be treated as shareable access paths rather than private secrets.
+The beta server allows cross-origin HTTP and Socket.IO access for self-hosted deployments, alternate LAN hostnames, and reverse-proxy setups. Share actual room names and URLs only with intended participants. Room links provide a way to join and carry no authentication guarantee.
 
 ## New Sync-A-Rama UX elements
 

@@ -26,9 +26,6 @@ Runtime config comes from config/defaults.js and is served at /config.json.
 
 Operator-facing branding can be customized through runtime config with `branding_name` and `branding_image_url`. The app falls back to the current bundled legacy branding asset and name when those values are unset.
 
-Current local Sync-A-Rama server label:
-- Sync-A-Rama Local
-
 ## Main client-side files
 
 Socket wrapper:
@@ -94,11 +91,36 @@ Relevant store file:
 
 FETCH_PLEX_SERVER gets the selected Plex server connection URI from Vuex state and calls Plex directly.
 
+## Plex room-item adapter
+
+Media Backend Abstraction 01 introduced a pure adapter in
+[`src/utils/plexroomitem.js`](../src/utils/plexroomitem.js). It centralizes
+the legacy `plex:<machineIdentifier>:<ratingKey>` identity and projects Plex
+metadata into nomination and playlist payloads. Plex-facing callers adapt
+items before calling the provider-independent Vuex actions `ADD_NOMINATION`
+and `ADD_PLAYLIST_ITEM`. Those actions emit the existing room events when the
+client is in a room with an active socket connection and commit locally otherwise.
+
+The detached Host Controller continues to send the existing `addPlexNomination`
+and `addPlexPlaylistItem` commands over the room-scoped BroadcastChannel. The
+paired main host/player window checks current host eligibility before adapting
+the Plex payload and submitting it. Server-side room authorization remains
+authoritative. The controller remains outside room membership and host
+eligibility, and losing host control makes the old controller inactive.
+
+The [adapter regression checks](../scripts/check-plex-room-item-adapter.js)
+cover legacy identity and payload behavior, media eligibility by entry point,
+playlist promotion, local and socket submission, controller message shape,
+and rejection of stale controller commands. The
+[nomination search checks](../scripts/check-nomination-search.js) cover
+duplicate search submissions. Playback, authentication, browsing, and the
+existing Plex room payload schema remain Plex-specific.
+
 ## Shared-library access and fallback matching
 
 Media-server access is established outside Sync-A-Rama. Plex servers and libraries must already be shared with participants through Plex's account and library-sharing system before a session begins. Future Jellyfin and Emby support should preserve the same boundary by relying on each backend's existing permission model.
 
-The group may have access to any number of pre-shared servers and libraries. Each selected Plex item identifies an originating server and item through `machineIdentifier` and `ratingKey`. Supported playback assumes that each participant can access that originating source.
+Participants may have access to multiple pre-shared servers and libraries. Each selected Plex item identifies an originating server and item through `machineIdentifier` and `ratingKey`. Supported playback assumes that each participant can access that originating source.
 
 The inherited `FIND_BEST_MEDIA_MATCH` path first tries the exact item on the originating server. If that source is unavailable, it searches other unblocked Plex servers already available to the participant and chooses a heuristic match using title, parent title, grandparent title, and media type.
 
@@ -176,7 +198,7 @@ As of the current Sync-A-Rama fork, the app has moved beyond basic SyncLounge re
 
 Implemented pieces:
 
-- Sync-A-Rama branding in the app header, browser title, visible room copy, local server label, Plex product header, and built-in web player label.
+- Sync-A-Rama branding in the app header, browser title, visible room copy, Plex product header, and built-in web player label.
 - A Sync-A-Rama panel with nominations, playlist management, and host/controller controls.
 - Plex search-based nominations for movies, shows, and episodes.
 - Playlist support for movies and episodes, including add, remove, reorder, clear, visibility, and active item state.
@@ -245,15 +267,11 @@ available UI space. Full-page branding locations use a larger responsive image
 limit, while the persistent top bar remains compact; there is no operator-facing
 image-dimension configuration.
 
-The group runs a published Docker image. See
-[operational status](current-implementation.md#operational-status)
-for the checked-in publishing workflow and deployment details still to confirm.
-
 Basic renamed instance:
 
 ```yaml
 environment:
-  BRANDING_NAME: "Tom's Movie Club"
+  BRANDING_NAME: "Example Movie Club"
 ```
 
 Custom name and image:
@@ -360,18 +378,12 @@ and bound downloads, timeouts, and resource use. Enforce these controls at the
 network boundary as well as in URL handling. Isolate the acquisition process
 from Plex credentials, application secrets, and unrelated host files.
 
-### Research status and beta gate
-
-The uncommitted `feat/temporary-media-poc` experiment serves one
-administrator-supplied MP4. Automated tests passed. Two-browser playback
-remains unverified, and the experiment is outside beta, production, and
-published-image scope.
+### Beta gate
 
 Temporary playback and acquisition are deferred until the common native
 media-serving and admission foundation exists and its security requirements
 are verified. Before any beta, verify default-disabled and fail-closed
 behavior, room and asset authorization, processing isolation, workspace
 permissions and cleanup, URL and egress controls if acquisition is enabled,
-browser playback, and ordinary Plex regressions. Use the prior security
-assessment as a threat and acceptance checklist under this architecture and
-the private-group meaning of trusted mode.
+browser playback, and ordinary Plex regressions. Use the security requirements
+above as acceptance criteria.

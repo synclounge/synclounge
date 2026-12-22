@@ -8,21 +8,32 @@ Sync-A-Rama is currently a SyncLounge fork. It retains the SyncLounge playback-s
 
 Remaining internal names such as `synclounge`, `syncloungeserver`, and SyncLounge-flavored config keys are technical compatibility details. User-facing documentation and normal product copy should present the project as Sync-A-Rama while still acknowledging the fork relationship and upstream attribution.
 
-## Operational status
+## Release and validation workflow
 
-Sync-A-Rama has replaced SyncLounge as the group's primary movie-night
-application. The group has regularly used synchronized playback, nominations,
-approval voting, playlists, and the detached Host Controller for months.
-The [original beta checklist](beta-readiness.md) remains available for
-regression checks. Its unchecked boxes do not record the group's usage.
+The [beta readiness checklist](beta-readiness.md) tracks outstanding milestone
+validation and includes a general regression checklist.
 
-The group deploys the published Docker image. The checked-in
-[release workflow](../.github/workflows/release.yml) is configured to publish the
-full and web-only images to Docker Hub when semantic-release publishes a release.
-The registry, tag, digest, and rollout procedure used by the group have not
-been verified for these docs.
+The [release workflow](../.github/workflows/release.yml) is configured to
+publish full and web-only images to Docker Hub when semantic-release publishes
+a release.
+
+Use a development environment for local development and alpha validation, and
+a separately deployed, published Docker image for beta testing. See the
+[testing policy](beta-readiness.md#testing-policy).
 
 ## Implemented features
+
+### Media Backend Abstraction 01
+
+The Plex room-item adapter was implemented, alpha-accepted, and merged through
+[PR #26](https://github.com/CodeGreer/syncarama/pull/26) at commit `f7f9aee7`.
+It centralizes Plex media identity and metadata projection for nominations and
+playlist entries and sends those payloads through provider-independent room
+submission actions. The milestone preserves controller authorization, message
+contracts, and legacy submission behavior, with regression coverage for those
+paths. See the [adapter architecture](syncarama-architecture-notes.md#plex-room-item-adapter)
+and [pending beta validation](beta-readiness.md#pending-room-item-adapter-beta-validation).
+Plex remains the sole supported backend.
 
 ### Host Controller
 
@@ -93,14 +104,14 @@ Sync-A-Rama currently inherits SyncLounge's Plex authentication model:
 
 Jellyfin and Emby are planned as first-class selectable backends. Supporting those backends does not imply a decentralized room model in which every participant routinely uses an independent source. See `docs/roadmap.md` for the intended direction and architectural guidance.
 
-The inherited Plex client contains a best-effort fallback that searches other Plex servers already available to a participant when the originating item cannot be used. This behavior has not been validated in group use and is not a supported capability.
+The inherited Plex client contains an unsupported best-effort fallback that searches other Plex servers already available to a participant when the originating item cannot be used.
 
 ## Technical notes
 
 - The Vuex room module namespace remains `synclounge`.
 - The server package name remains `syncloungeserver`.
 - Config keys with `synclounge` names remain for compatibility.
-- The server package default port is `8088`; the current dev environment commonly runs Sync-A-Rama on `8092`.
+- The server package listens on port `8088` by default. Use the configured port when the environment overrides it.
 
 ## Compatibility identifiers intentionally retained
 
@@ -112,22 +123,7 @@ The rebrand intentionally keeps these identifiers until there is a separate comp
 - MovieNight-specific source filenames, Vue component names, helper names, the `movienight` Vuex namespace, and `movienight-controller` BroadcastChannel names.
 - The existing bundled `movienight-small-light.png` image and current favicon as temporary legacy assets.
 
-## Local regression checks
+## Local alpha regression checks
 
-Run these checks when validating changes in the local dev container:
-
-```sh
-git status --short
-git log --oneline -8
-docker exec -it movienight-dev sh -lc 'cd /workspace/movienight && npm run build >/tmp/syncarama-build.log 2>&1; code=$?; tail -80 /tmp/syncarama-build.log; exit $code'
-./scripts/check-syncarama-socket-state.sh
-curl -s http://127.0.0.1:8092/health; echo
-```
-
-Expected output includes:
-
-```text
-DONE  Build complete. The dist directory is ready to be deployed.
-PASS: Sync-A-Rama playlist, poll, Auto-Host, and host-transfer state verified
-{"load":"low"}
-```
+See the [local development and alpha smoke checks](../README.md#local-development-and-alpha-smoke-checks)
+for the build, socket, and health checks.

@@ -1,6 +1,6 @@
 # Sync-A-Rama Fork Notes
 
-This repository is Sync-A-Rama, a fork/rebrand/extension of SyncLounge for weekly group movie nights.
+This repository is Sync-A-Rama, a fork, rebrand, and extension of SyncLounge for group movie nights.
 
 Sync-A-Rama still uses some SyncLounge architecture, package names, config keys, and Plex authentication flow internally. Do not treat every internal `synclounge` name as stale branding; package names and compatibility keys remain intentionally unchanged for now.
 
@@ -30,7 +30,7 @@ Movies and episodes are playable playlist items. Shows/series can be nominated b
 - Voting-only users are not implemented.
 - Room state is in memory and is not persisted after server restart.
 
-The group may draw from any number of Plex servers and libraries that have been made available through Plex's normal sharing system before the session begins.
+Participants may draw from Plex servers and libraries already available to them through Plex's normal sharing system.
 
 Sync-A-Rama does not grant library access during a session. The inherited Plex client may attempt a best-effort match on another Plex server already available to a participant, but that fallback is not currently validated or supported.
 
@@ -127,15 +127,14 @@ available UI space. Full-page branding locations use a larger responsive image
 limit, while the persistent top bar remains compact; there is no operator-facing
 image-dimension configuration.
 
-The group runs a published Docker image. See
-[operational status](docs/current-implementation.md#operational-status)
-for the checked-in publishing workflow and deployment details still to confirm.
+See the [release and validation workflow](docs/current-implementation.md#release-and-validation-workflow)
+for published image information.
 
 Basic renamed instance:
 
 ```yaml
 environment:
-  BRANDING_NAME: "Tom's Movie Club"
+  BRANDING_NAME: "Example Movie Club"
 ```
 
 Custom name and image:
@@ -172,25 +171,10 @@ The app is confirmed working when this appears in logs:
 Sync-A-Rama Server successfully started on port <port>
 ```
 
-## Beta smoke checks
+## Local alpha smoke checks
 
-Run before a beta session or documentation release when the dev container is available:
-
-```sh
-git status --short
-git log --oneline -8
-docker exec -it <dev-container-name> sh -lc 'cd /workspace/movienight && npm run build >/tmp/syncarama-build.log 2>&1; code=$?; tail -80 /tmp/syncarama-build.log; exit $code'
-./scripts/check-syncarama-socket-state.sh
-curl -s http://127.0.0.1:8092/health; echo
-```
-
-Expected results:
-
-```text
-DONE  Build complete. The dist directory is ready to be deployed.
-PASS: Sync-A-Rama playlist, poll, Auto-Host, and host-transfer state verified
-{"load":"low"}
-```
+See the [local development and alpha smoke checks](README.md#local-development-and-alpha-smoke-checks)
+when validating application changes.
 
 ## Useful docs
 

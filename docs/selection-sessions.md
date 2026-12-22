@@ -60,7 +60,7 @@ Supported controller actions:
 
 ## Intended beta scope
 
-For beta, Sync-A-Rama should focus on making the Plex-backed Saturday-night flow reliable:
+Beta testing covers the Plex-backed movie-night workflow:
 
 - Host Controller
 - Nominations

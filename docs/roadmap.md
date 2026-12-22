@@ -1,25 +1,44 @@
 # Sync-A-Rama Roadmap
 
-## In regular use
+## Current capabilities
 
-Sync-A-Rama replaced the group's SyncLounge instance and has been its primary
-movie-night application for months. The group regularly uses synchronized
-playback, nominations, approval voting, playlists, and the detached Host
-Controller. The group runs the published Docker image.
+Sync-A-Rama supports synchronized playback, nominations, approval voting,
+playlists, and the detached Host Controller.
 
 Plex remains the sole supported media backend and the required sign-in for
 participants. Each participant needs existing access to the selected item's
 originating server and library. The room and controller workflows should stay
 familiar as the app evolves. See [current implementation](current-implementation.md)
-for the supported feature set and deployment status.
+for the supported feature set and release packaging.
+
+## Native Library Sorting Parity
+
+Native Library Sorting Parity is the next development priority.
+Sync-A-Rama should enhance native media browsing, discovery, selection, and
+playback while preserving the functionality people use in their media backend.
+Aim for complete parity with native Plex library sorting, with incremental
+delivery where needed to reach that goal.
+
+- Offer consistent sorting capabilities in list and tile views.
+- Expose sorting options appropriate to each library type.
+- Apply sorting across the complete library, including results beyond the
+  currently loaded page.
+- Preserve native sorting semantics and the applicable direction controls.
+- Investigate whether and how sorting preferences are retained.
+- Prefer backend-native sorting wherever the backend supports it.
+- Leave room for Jellyfin and Emby to expose their own sorting capabilities.
+
+The first assignment is a read-only inventory of native Plex sorting
+capabilities and a gap analysis against current Sync-A-Rama behavior. Sorting
+implementation follows that assessment as separate work.
 
 ## Near-term priorities
 
-- Fix recurring playback, reconnect, voting, playlist, and controller problems
-  reported during regular sessions.
-- Keep the existing Docker publishing workflow compatible. Confirm the deployed
-  image reference and rollback procedure before documenting them. Improve
-  regression checks around the shipped image and the group's normal room flow.
+- Address playback, reconnect, voting, playlist, and controller regressions
+  reported through beta testing and regular use.
+- Keep the existing Docker publishing workflow compatible. Improve regression
+  checks for published images and end-to-end room workflows. Document reusable
+  image selection and rollback guidance.
 - Complete final visual branding where legacy bundled assets remain, and define
   stable-release checkpoints for playback reliability, packaging, and operator
   documentation.
@@ -49,6 +68,15 @@ Backend-specific responsibilities should progressively be isolated behind shared
 
 Common room state, synchronization, nominations, voting, playlists, and host-transfer behavior should remain backend-neutral wherever practical.
 
+### Media Backend Abstraction 01
+
+The Plex room-item adapter is implemented, alpha-accepted, and merged through
+[PR #26](https://github.com/CodeGreer/syncarama/pull/26) at commit `f7f9aee7`.
+[Beta validation](beta-readiness.md#pending-room-item-adapter-beta-validation)
+is pending. This milestone covers the Plex nomination and playlist submission
+boundary. Broader backend abstraction and Jellyfin and Emby support remain
+future work. See the [room-item adapter architecture](syncarama-architecture-notes.md#plex-room-item-adapter).
+
 ## External media-server backend progression
 
 A likely development sequence is:
@@ -63,7 +91,7 @@ The exact order of Jellyfin and Emby implementation may change based on technica
 
 ## Shared libraries and source access
 
-Sync-A-Rama may be used with any number of media servers and libraries that have already been shared with the group through the backend's normal account, permission, and library-sharing system.
+Sync-A-Rama supports using media servers and libraries already shared with participants through the backend's normal account, permission, and library-sharing system.
 
 Sync-A-Rama does not create, broker, or temporarily grant library access during a group session. Access must be configured through Plex, Jellyfin, Emby, or the applicable backend beforehand.
 
@@ -110,10 +138,9 @@ direction carries no release date or implementation authorization.
 
 **Temporary playback and external acquisition are deferred** pending a
 sufficiently developed native serving and validation foundation and verified
-security controls. The uncommitted `feat/temporary-media-poc` is retained as
-research. Its automated tests passed, and two-browser playback remains
-unverified. The prototype is outside beta, production, and published-image
-scope. See [native media architecture](syncarama-architecture-notes.md#future-native-media-serving).
+security controls. Temporary playback and external acquisition remain outside
+beta and published-image scope. See the
+[native media architecture](syncarama-architecture-notes.md#future-native-media-serving).
 
 ## Exploratory directions
 

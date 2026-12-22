@@ -6,6 +6,8 @@ Sync-A-Rama is currently a fork, rebrand, and extension of SyncLounge. Some inte
 
 Sync-A-Rama is in beta. Please treat it as a test version for coordinated movie nights, not as a finished production service.
 
+Use a separately deployed, published Docker image for beta sessions.
+
 ## Current beta constraints
 
 Before joining a beta session, make sure these constraints are clear to everyone:
@@ -123,6 +125,10 @@ For beta sessions, pay attention to whether playlist visibility is understandabl
 
 During a beta movie night, please try the normal group flow and watch for confusing or broken behavior.
 
+For a session validating the room-item adapter, use the
+[pending beta validation checklist](beta-readiness.md#pending-room-item-adapter-beta-validation)
+to record the validation results.
+
 Useful things to test:
 
 - Signing in with Plex.
@@ -145,36 +151,41 @@ Do not test by trying to bypass Plex sign-in or by inviting anonymous guests. Th
 
 ## Reporting a bug
 
-When reporting a bug, include enough detail for someone else to understand what happened and try to reproduce it.
+Include reproduction steps, expected and actual behavior, and relevant version
+and deployment information. See the [GitHub bug report template](../.github/ISSUE_TEMPLATE/bug_report.md).
 
 Please capture:
 
-- Date and approximate time of the session.
-- Room name or room link used, if safe to share with the maintainer.
+- Sync-A-Rama version or published release tag.
+- Deployment type, such as Docker or a direct Node installation, and whether a reverse proxy is involved.
 - Whether you were the host or a guest.
 - Whether you were using the main Sync-A-Rama window or the Host Controller.
-- Browser and device type.
-- The title or playlist item involved.
+- Browser, device, and Plex server or player versions when relevant.
+- Media type and playlist position when relevant. Use a synthetic title if an example helps reproduce the issue.
 - What you expected to happen.
 - What actually happened.
 - Steps to reproduce the problem.
-- Screenshots or screen recordings, if available.
-- Any visible error messages.
+- Redacted logs, screenshots, screen recordings, or error messages, if available.
 - Whether refreshing the page, rejoining the room, or signing in again changed the behavior.
 - Whether other participants saw the same issue.
 
-Avoid sharing Plex passwords, private tokens, or screenshots that expose sensitive account information.
+Keep actual room links and identifiers, personal information, Plex account,
+server and library names, credentials and tokens, and private network or
+deployment details out of public reports. Remove identifying content from
+logs, screenshots, and recordings before posting. If sensitive diagnostic
+information is necessary, share it only through an appropriate private channel.
 
 ## Copy/paste beta feedback template
 
 ```text
 Sync-A-Rama beta feedback
 
-Session date/time:
+Sync-A-Rama version or published release tag:
+Deployment type and reverse proxy, if relevant:
 Your role: Host / Guest
 Window used: Main Sync-A-Rama window / Host Controller / Both
 Browser and device:
-Room name or link, if safe to share:
+Relevant Plex server or player versions:
 
 What were you trying to do?
 
@@ -207,7 +218,7 @@ Sync-A-Rama feature involved:
 - Host transfer
 - Other:
 
-Screenshots, recordings, or error messages:
+Redacted evidence:
 
 
 Did refreshing, rejoining, or signing in again help?
