@@ -209,6 +209,7 @@
 import { mapActions, mapGetters } from 'vuex';
 
 import { postMovieNightControllerMessage } from '@/utils/movienightcontrollerchannel';
+import { getPlexRoomItemKey, toPlexRoomPlaylistItem } from '@/utils/plexroomitem';
 
 export default {
   name: 'MovieNightPoll',
@@ -364,7 +365,7 @@ export default {
       'CLOSE_POLL',
       'START_POLL_RUNOFF',
       'CLEAR_POLL',
-      'ADD_PLEX_PLAYLIST_ITEM',
+      'ADD_PLAYLIST_ITEM',
     ]),
 
     startApprovalPoll() {
@@ -514,9 +515,7 @@ export default {
     },
 
     playlistKey(candidate) {
-      return candidate.machineIdentifier && candidate.ratingKey
-        ? `plex:${candidate.machineIdentifier}:${candidate.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(candidate);
     },
 
     isCandidateInPlaylist(candidate) {
@@ -545,7 +544,7 @@ export default {
         return;
       }
 
-      this.ADD_PLEX_PLAYLIST_ITEM(this.topResult);
+      this.ADD_PLAYLIST_ITEM(toPlexRoomPlaylistItem(this.topResult));
     },
   },
 };

@@ -3,6 +3,7 @@ import {
   movieNightControllerMessageSource,
   postMovieNightControllerMessage,
 } from '@/utils/movienightcontrollerchannel';
+import { toPlexRoomNomination, toPlexRoomPlaylistItem } from '@/utils/plexroomitem';
 
 export default {
   data: () => ({
@@ -216,11 +217,14 @@ export default {
 
       switch (message.command) {
         case 'addPlexNomination':
-          this.$store.dispatch('movienight/ADD_PLEX_NOMINATION', message.payload);
+          this.$store.dispatch('movienight/ADD_NOMINATION', toPlexRoomNomination(message.payload));
           break;
 
         case 'addPlexPlaylistItem':
-          this.$store.dispatch('movienight/ADD_PLEX_PLAYLIST_ITEM', message.payload);
+          this.$store.dispatch(
+            'movienight/ADD_PLAYLIST_ITEM',
+            toPlexRoomPlaylistItem(message.payload),
+          );
           break;
 
         case 'removeNomination':

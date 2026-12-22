@@ -10,13 +10,20 @@ const Vuex = require('vuex');
 const { transformSync } = require('@babel/core');
 const { compileTemplate, parse } = require('vue/compiler-sfc');
 
-const filename = path.join(__dirname, '../src/components/MovieNightNominationSearch.vue');
-const { script, template } = parse({ source: fs.readFileSync(filename, 'utf8'), filename });
-const { code } = transformSync(script.content, {
+const compileScript = (source) => transformSync(source, {
   babelrc: false,
   configFile: false,
   plugins: ['@babel/plugin-transform-modules-commonjs'],
-});
+}).code;
+
+const filename = path.join(__dirname, '../src/components/MovieNightNominationSearch.vue');
+const { script, template } = parse({ source: fs.readFileSync(filename, 'utf8'), filename });
+const code = compileScript(script.content);
+const adapterPath = path.join(__dirname, '../src/utils/plexroomitem.js');
+const adapter = {};
+vm.runInNewContext(compileScript(fs.readFileSync(adapterPath, 'utf8')), {
+  exports: adapter,
+}, { filename: adapterPath });
 
 const controllerMessages = [];
 const imports = {
@@ -26,6 +33,7 @@ const imports = {
   '@/utils/movienightcontrollerchannel': {
     postMovieNightControllerMessage: (message) => controllerMessages.push(message),
   },
+  '@/utils/plexroomitem': adapter,
 };
 const componentModule = { exports: {} };
 vm.runInNewContext(code, {
@@ -81,8 +89,8 @@ const findNode = (node, predicate) => (
       ...component.methods,
       getTitle: (item) => item.title,
       getSecondaryTitle: () => 'Movie',
-      ADD_PLEX_NOMINATION: (item) => nominations.push(item),
-      ADD_PLEX_PLAYLIST_ITEM: (item) => playlistAdds.push(item),
+      ADD_NOMINATION: (item) => nominations.push(item),
+      ADD_PLAYLIST_ITEM: (item) => playlistAdds.push(item),
     },
   });
 
@@ -137,8 +145,12 @@ const findNode = (node, predicate) => (
     ]);
     assert.deepStrictEqual(messages.map(({ payload }) => payload), [duplicate, ...distinctItems]);
   } else {
-    assert.deepStrictEqual(playlistAdds, [duplicate]);
-    assert.deepStrictEqual(nominations, distinctItems);
+    assert.deepStrictEqual(playlistAdds.map(({ playlistKey }) => playlistKey), [
+      'plex:server-a:123',
+    ]);
+    assert.deepStrictEqual(nominations.map(({ nominationKey }) => nominationKey), [
+      'plex:server-b:123', 'plex:server-a:456',
+    ]);
   }
   search.$destroy();
 });

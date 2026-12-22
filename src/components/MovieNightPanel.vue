@@ -157,6 +157,7 @@ import { mapActions, mapGetters } from 'vuex';
 
 import linkWithRoom from '@/mixins/linkwithroom';
 import { postMovieNightControllerMessage } from '@/utils/movienightcontrollerchannel';
+import { getPlexRoomItemKey, toPlexRoomPlaylistItem } from '@/utils/plexroomitem';
 
 export default {
   name: 'MovieNightPanel',
@@ -215,7 +216,7 @@ export default {
 
   methods: {
     ...mapActions('movienight', [
-      'ADD_PLEX_PLAYLIST_ITEM',
+      'ADD_PLAYLIST_ITEM',
       'REMOVE_NOMINATION',
     ]),
     getNominationTypeLabel(nomination) {
@@ -253,9 +254,7 @@ export default {
     },
 
     playlistKey(nomination) {
-      return nomination.machineIdentifier && nomination.ratingKey
-        ? `plex:${nomination.machineIdentifier}:${nomination.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(nomination);
     },
 
     isPlayableNomination(nomination) {
@@ -296,7 +295,7 @@ export default {
         return;
       }
 
-      this.ADD_PLEX_PLAYLIST_ITEM(nomination);
+      this.ADD_PLAYLIST_ITEM(toPlexRoomPlaylistItem(nomination));
     },
 
     canOpenNomination(nomination) {

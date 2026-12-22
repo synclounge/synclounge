@@ -261,6 +261,9 @@ import { mapActions, mapGetters } from 'vuex';
 import duration from '@/mixins/duration';
 import playMedia from '@/mixins/playmedia';
 import { postMovieNightControllerMessage } from '@/utils/movienightcontrollerchannel';
+import {
+  getPlexRoomItemKey, toPlexRoomNomination, toPlexRoomPlaylistItem,
+} from '@/utils/plexroomitem';
 
 export default {
   name: 'PlexItem',
@@ -318,15 +321,11 @@ export default {
     },
 
     nominationKey() {
-      return this.metadata.machineIdentifier && this.metadata.ratingKey
-        ? `plex:${this.metadata.machineIdentifier}:${this.metadata.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(this.metadata);
     },
 
     playlistKey() {
-      return this.metadata.machineIdentifier && this.metadata.ratingKey
-        ? `plex:${this.metadata.machineIdentifier}:${this.metadata.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(this.metadata);
     },
 
     isNominated() {
@@ -467,8 +466,8 @@ export default {
     ]),
 
     ...mapActions('movienight', [
-      'ADD_PLEX_NOMINATION',
-      'ADD_PLEX_PLAYLIST_ITEM',
+      'ADD_NOMINATION',
+      'ADD_PLAYLIST_ITEM',
     ]),
 
     nominateContent() {
@@ -486,7 +485,7 @@ export default {
         return;
       }
 
-      this.ADD_PLEX_NOMINATION(this.metadata);
+      this.ADD_NOMINATION(toPlexRoomNomination(this.metadata));
     },
 
     addToPlaylist() {
@@ -504,7 +503,7 @@ export default {
         return;
       }
 
-      this.ADD_PLEX_PLAYLIST_ITEM(this.metadata);
+      this.ADD_PLAYLIST_ITEM(toPlexRoomPlaylistItem(this.metadata));
     },
 
     abortRequests() {

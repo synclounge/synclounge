@@ -143,6 +143,9 @@ import contentTitle from '@/mixins/contentTitle';
 import { getAppWidth, getAppHeight } from '@/utils/sizing';
 import contentLink from '@/mixins/contentlink';
 import { postMovieNightControllerMessage } from '@/utils/movienightcontrollerchannel';
+import {
+  getPlexRoomItemKey, toPlexRoomNomination, toPlexRoomPlaylistItem,
+} from '@/utils/plexroomitem';
 
 const imageWidths = [
   100, 200, 300, 400, 600, 800, 1000, 2000, 4000, 8000,
@@ -226,15 +229,11 @@ export default {
     },
 
     nominationKey() {
-      return this.content.machineIdentifier && this.content.ratingKey
-        ? `plex:${this.content.machineIdentifier}:${this.content.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(this.content);
     },
 
     playlistKey() {
-      return this.content.machineIdentifier && this.content.ratingKey
-        ? `plex:${this.content.machineIdentifier}:${this.content.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(this.content);
     },
 
     isNominated() {
@@ -394,8 +393,8 @@ export default {
 
   methods: {
     ...mapActions('movienight', [
-      'ADD_PLEX_NOMINATION',
-      'ADD_PLEX_PLAYLIST_ITEM',
+      'ADD_NOMINATION',
+      'ADD_PLAYLIST_ITEM',
     ]),
 
     nominateContent() {
@@ -413,7 +412,7 @@ export default {
         return;
       }
 
-      this.ADD_PLEX_NOMINATION(this.content);
+      this.ADD_NOMINATION(toPlexRoomNomination(this.content));
     },
 
     addToPlaylist() {
@@ -431,7 +430,7 @@ export default {
         return;
       }
 
-      this.ADD_PLEX_PLAYLIST_ITEM(this.content);
+      this.ADD_PLAYLIST_ITEM(toPlexRoomPlaylistItem(this.content));
     },
 
     getImageUrl(width) {

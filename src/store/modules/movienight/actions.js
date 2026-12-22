@@ -15,52 +15,12 @@ const emitOrCommit = ({
   commit(mutation, data);
 };
 
-const getPlexNominationKey = ({ machineIdentifier, ratingKey }) => (
-  machineIdentifier && ratingKey
-    ? `plex:${machineIdentifier}:${ratingKey}`
-    : null
-);
-
-const getPlexPlaylistKey = ({ machineIdentifier, ratingKey }) => (
-  machineIdentifier && ratingKey
-    ? `plex:${machineIdentifier}:${ratingKey}`
-    : null
-);
-
-const getPlexTitlePayload = (content) => ({
-  title: content.title,
-  year: content.year,
-  type: content.type,
-  ratingKey: content.ratingKey,
-  key: content.key,
-  machineIdentifier: content.machineIdentifier,
-  thumb: content.thumb,
-  art: content.art,
-  duration: content.duration,
-});
-
 export default {
   ADD_NOMINATION: ({ commit, rootGetters }, nomination) => {
     const data = {
       source: 'manual',
       nominationKey: null,
       ...nomination,
-    };
-
-    emitOrCommit({
-      commit,
-      rootGetters,
-      eventName: 'movieNightAddNomination',
-      mutation: 'ADD_NOMINATION',
-      data,
-    });
-  },
-
-  ADD_PLEX_NOMINATION: ({ commit, rootGetters }, content) => {
-    const data = {
-      source: 'plex',
-      nominationKey: getPlexNominationKey(content),
-      ...getPlexTitlePayload(content),
     };
 
     emitOrCommit({
@@ -82,13 +42,7 @@ export default {
     });
   },
 
-  ADD_PLEX_PLAYLIST_ITEM: ({ commit, rootGetters }, content) => {
-    const data = {
-      source: 'plex',
-      playlistKey: getPlexPlaylistKey(content),
-      ...getPlexTitlePayload(content),
-    };
-
+  ADD_PLAYLIST_ITEM: ({ commit, rootGetters }, data) => {
     emitOrCommit({
       commit,
       rootGetters,

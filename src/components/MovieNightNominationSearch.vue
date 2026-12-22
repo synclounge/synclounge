@@ -127,6 +127,9 @@ import { CAF } from 'caf';
 import { mapActions, mapGetters } from 'vuex';
 import contentTitle from '@/mixins/contentTitle';
 import { postMovieNightControllerMessage } from '@/utils/movienightcontrollerchannel';
+import {
+  getPlexRoomItemKey, toPlexRoomNomination, toPlexRoomPlaylistItem,
+} from '@/utils/plexroomitem';
 
 const debounceTime = 250;
 const nominatableTypes = ['movie', 'show', 'series', 'episode'];
@@ -199,14 +202,12 @@ export default {
     ]),
 
     ...mapActions('movienight', [
-      'ADD_PLEX_NOMINATION',
-      'ADD_PLEX_PLAYLIST_ITEM',
+      'ADD_NOMINATION',
+      'ADD_PLAYLIST_ITEM',
     ]),
 
     nominationKey(item) {
-      return item.machineIdentifier && item.ratingKey
-        ? `plex:${item.machineIdentifier}:${item.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(item);
     },
 
     isNominated(item) {
@@ -217,9 +218,7 @@ export default {
     },
 
     playlistKey(item) {
-      return item.machineIdentifier && item.ratingKey
-        ? `plex:${item.machineIdentifier}:${item.ratingKey}`
-        : null;
+      return getPlexRoomItemKey(item);
     },
 
     isInPlaylist(item) {
@@ -259,7 +258,7 @@ export default {
           payload: item,
         });
       } else {
-        this.ADD_PLEX_NOMINATION(item);
+        this.ADD_NOMINATION(toPlexRoomNomination(item));
       }
 
       this.clear();
@@ -278,7 +277,7 @@ export default {
           payload: item,
         });
       } else {
-        this.ADD_PLEX_PLAYLIST_ITEM(item);
+        this.ADD_PLAYLIST_ITEM(toPlexRoomPlaylistItem(item));
       }
 
       this.clear();
