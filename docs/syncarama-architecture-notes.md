@@ -76,20 +76,30 @@ Current handled events include:
 
 ## Plex library browsing
 
-Main file:
-- src/views/PlexLibrary.vue
+[`PlexLibrary.vue`](../src/views/PlexLibrary.vue) uses `FETCH_MOVIE_LIBRARY_PAGE`
+for movies and `FETCH_LIBRARY_CONTENTS` for other library types. Both use
+`FETCH_LIBRARY_ALL` to call `/library/sections/{sectionId}/all` through
+`FETCH_PLEX_SERVER`, which calls Plex directly using the selected server
+connection. See the [Plex server actions](../src/store/modules/plexservers/actions.js).
 
-Library browsing flow:
-1. PlexLibrary.vue
-2. FETCH_LIBRARY_CONTENTS
-3. FETCH_LIBRARY_ALL
-4. FETCH_PLEX_SERVER
-5. Plex API path /library/sections/:sectionId/all
+Movie sort discovery reads descriptors from the ordinary first page. When that
+page has no usable descriptors, the view can request section details with
+`includeDetails=1` once for that library context. A later first page can supply
+native options if discovery failed. The
+[Plex movie sort helper](../src/utils/plexmoviesort.js) translates descriptors
+for the shared controls and supplies compatibility options where needed. The
+view keeps the effective sort expression until the viewer changes sorting.
 
-Relevant store file:
-- src/store/modules/plexservers/actions.js
+Plex orders the results before paging, and each page request uses the same
+effective expression. The view retains Plex's pagination metadata, lets
+viewers retry an empty nonfinal page at the same offset, and cancels or ignores
+superseded responses on sort or library changes. When a television library view
+is reused for a different section, it starts the replacement request directly
+so loading does not depend on a new scroll event.
 
-FETCH_PLEX_SERVER gets the selected Plex server connection URI from Vuex state and calls Plex directly.
+The [sorting regression checks](../scripts/check-native-movie-library-sorting.js)
+cover descriptor discovery and fallback, layout continuity, pagination and
+retry, stale responses, mobile table labels, and television section switching.
 
 ## Plex room-item adapter
 

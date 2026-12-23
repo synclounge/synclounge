@@ -13,7 +13,6 @@ for the supported feature set and release packaging.
 
 ## Native Library Sorting Parity
 
-Native Library Sorting Parity is the next development priority.
 Sync-A-Rama should enhance native media browsing, discovery, selection, and
 playback while preserving the functionality people use in their media backend.
 Aim for complete parity with native Plex library sorting, with incremental
@@ -28,9 +27,21 @@ delivery where needed to reach that goal.
 - Prefer backend-native sorting wherever the backend supports it.
 - Leave room for Jellyfin and Emby to expose their own sorting capabilities.
 
-The first assignment is a read-only inventory of native Plex sorting
-capabilities and a gap analysis against current Sync-A-Rama behavior. Sorting
-implementation follows that assessment as separate work.
+Native Library Sorting Parity 01 added native Plex movie library sorting.
+Engineering acceptance and targeted live alpha validation are complete. The
+milestone merged through [PR #28](https://github.com/CodeGreer/syncarama/pull/28)
+at `6fe4c5bc`. See the [current implementation](current-implementation.md#native-library-sorting-parity-01)
+and [pending beta checks](beta-readiness.md#pending-movie-sorting-beta-validation).
+
+Recommended next sorting milestones, in order:
+
+1. Extend native sorting parity to Plex television libraries.
+2. Investigate stable ordering across pages before enabling native random sorting.
+3. Persist sort preferences per viewer, backend, server, library, and media context.
+4. Expand coverage to additional media types and browsing contexts.
+
+Keep capability discovery specific to each backend and expose the options each
+supports, including capabilities unique to Plex, Jellyfin, or Emby.
 
 ## Near-term priorities
 

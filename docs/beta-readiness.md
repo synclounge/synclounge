@@ -1,6 +1,6 @@
 # Sync-A-Rama Beta Readiness and Regression Checklist
 
-Use the milestone checklist to track pending beta validation and the general
+Use the milestone checklists to track pending beta validation and the general
 checklists to guide regression testing. See
 [current implementation](current-implementation.md) for supported features.
 
@@ -38,6 +38,23 @@ Record any failures found during validation as defects.
   next item starts automatically.
 - [ ] With auto-play enabled and another item queued, press Stop and verify
   playback stays stopped without advancing the playlist.
+
+## Pending movie sorting beta validation
+
+Engineering acceptance and targeted live alpha validation for native Plex movie
+sorting are complete. Beta covers routine interface use and a wider range of
+Plex server versions, library configurations, and viewer permissions. See the
+[alpha validation summary](current-implementation.md#native-library-sorting-parity-01).
+
+- [ ] Check that sort selection and direction controls are easy to use at
+  mobile and narrow viewport widths, and that movie list field labels remain
+  visible and understandable.
+- [ ] Compare the available sort options and ordering with Plex across library
+  configurations and viewer permission levels.
+- [ ] Switch television library sections during a pending request and verify
+  that the new section loads without extra scrolling or stale results.
+- [ ] Exercise additional advertised sorts across supported Plex environments,
+  including loading more results and switching between list and tile layouts.
 
 ## Current constraints
 

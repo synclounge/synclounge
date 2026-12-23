@@ -23,6 +23,29 @@ a separately deployed, published Docker image for beta testing. See the
 
 ## Implemented features
 
+### Native Library Sorting Parity 01
+
+Plex movie libraries offer the same sort controls in list and tile layouts.
+Sync-A-Rama discovers available choices from Plex and uses the server's labels,
+sort expressions, and preferred directions. Title, Year, Duration, and Progress
+remain available through compatibility mappings when equivalent native
+descriptors are missing. Plex applies the chosen order across paginated results.
+Switching layouts preserves the selected order and loaded items, and narrow
+movie lists retain their field labels.
+
+Engineering acceptance and targeted live alpha validation are complete. The
+milestone merged through [PR #28](https://github.com/CodeGreer/syncarama/pull/28)
+at `6fe4c5bc`. In one verified Plex environment, the sort control exposed all
+14 deterministic options advertised there. Alpha verified Date Added in both
+directions, loading subsequent pages, preserving content across layout changes,
+movie navigation, and adding a movie to the room playlist. The available
+options can vary by Plex server, library, and viewer.
+
+See [Plex library browsing](syncarama-architecture-notes.md#plex-library-browsing)
+for discovery, pagination, and regression coverage, and
+[beta readiness](beta-readiness.md#pending-movie-sorting-beta-validation) for
+the remaining validation.
+
 ### Media Backend Abstraction 01
 
 The Plex room-item adapter was implemented, alpha-accepted, and merged through
