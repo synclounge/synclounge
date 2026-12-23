@@ -13,6 +13,12 @@ const playQueueParams = {
 
 const searchHubs = ['movie', 'show', 'episode'];
 
+const withLibrarySource = (items, machineIdentifier, librarySectionID) => items.map((child) => ({
+  librarySectionID,
+  machineIdentifier,
+  ...child,
+}));
+
 export default {
   FETCH_RANDOM_SECTION_ID: async ({ getters }, machineIdentifier) => {
     const sectionId = weightedRandomChoice(getters.GET_SERVER_LIBRARY_SIZES(machineIdentifier));
@@ -371,11 +377,26 @@ export default {
   FETCH_LIBRARY_CONTENTS: async ({ dispatch }, params) => {
     const { librarySectionID, Metadata } = await dispatch('FETCH_LIBRARY_ALL', params);
 
-    return Metadata.map((child) => ({
-      librarySectionID,
-      machineIdentifier: params.machineIdentifier,
-      ...child,
-    }));
+    return withLibrarySource(Metadata, params.machineIdentifier, librarySectionID);
+  },
+
+  FETCH_MOVIE_LIBRARY_PAGE: async ({ dispatch }, params) => {
+    const container = await dispatch('FETCH_LIBRARY_ALL', params);
+    const { Metadata = [], librarySectionID } = container;
+    return {
+      ...container,
+      Metadata: withLibrarySource(Metadata ?? [], params.machineIdentifier, librarySectionID),
+    };
+  },
+
+  FETCH_LIBRARY_DETAILS: async ({ dispatch }, { machineIdentifier, sectionId, signal }) => {
+    const { MediaContainer } = await dispatch('FETCH_PLEX_SERVER', {
+      machineIdentifier,
+      path: `/library/sections/${sectionId}`,
+      params: { includeDetails: 1 },
+      signal,
+    });
+    return MediaContainer;
   },
 
   FETCH_LIBRARY_SIZE: async ({ dispatch }, {

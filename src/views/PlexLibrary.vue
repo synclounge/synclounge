@@ -4,6 +4,38 @@
     fluid
   >
     <v-row
+      v-if="isMovieLibrary"
+      align="center"
+      class="mx-0"
+    >
+      <v-col cols="auto">
+        <v-select
+          :items="movieSortChoices"
+          :value="movieSortPickerValue"
+          item-text="title"
+          item-value="key"
+          label="Sort by"
+          dense
+          hide-details
+          return-object
+          @input="selectMovieSort($event.key)"
+        />
+      </v-col>
+      <v-col
+        v-if="selectedMovieSortOption && (selectedMovieSortOption.descKey || movieSortDescending)"
+        cols="auto"
+      >
+        <v-btn
+          text
+          :aria-label="`Sort direction: ${movieSortDescending ? 'descending' : 'ascending'}`"
+          @click="toggleMovieSortDirection"
+        >
+          {{ movieSortDescending ? 'Descending' : 'Ascending' }}
+        </v-btn>
+      </v-col>
+    </v-row>
+
+    <v-row
       v-if="IS_LIBRARY_LIST_VIEW"
       no-gutters
       class="ma-n3"
@@ -18,12 +50,45 @@
           :sort-desc.sync="sortDesc"
           :items-per-page.sync="itemsPerPage"
           :server-items-length="totalItems"
+          :disable-sort="isMovieLibrary"
+          :disable-pagination="isMovieLibrary"
+          :hide-default-header="showMovieTableHeader"
           :loading="childrenAbortController != null"
           item-key="ratingKey"
           :must-sort="true"
           style="cursor: pointer;"
           @click:row="onRowClick"
         >
+          <template
+            v-if="showMovieTableHeader"
+            #header
+          >
+            <thead>
+              <tr>
+                <th
+                  v-for="column in headers.movie"
+                  :key="column.value"
+                  scope="col"
+                  :aria-sort="movieHeaderDirection(column)"
+                >
+                  <button
+                    type="button"
+                    @click="sortMovieColumn(column)"
+                  >
+                    {{ column.text }}
+                    <v-icon
+                      v-if="movieHeaderDirection(column)"
+                      small
+                      aria-hidden="true"
+                    >
+                      {{ movieSortDescending ? 'arrow_downward' : 'arrow_upward' }}
+                    </v-icon>
+                  </button>
+                </th>
+              </tr>
+            </thead>
+          </template>
+
           <template #[`item.duration`]="{ item }">
             {{ getDuration(item.duration) }}
           </template>
@@ -69,8 +134,21 @@
       </v-col>
     </v-row>
 
+    <v-alert
+      v-if="isMovieLibrary && moviePageFailed"
+      type="error"
+      text
+    >
+      Could not load movies.
+      <v-btn
+        text
+        @click="fetchMoviePage"
+      >
+        Retry
+      </v-btn>
+    </v-alert>
     <v-row
-      v-if="!stopNewContent"
+      v-if="showLoadSentinel"
       v-intersect="onIntersect"
     />
   </v-container>
@@ -80,6 +158,12 @@
 import { mapActions, mapGetters, mapMutations } from 'vuex';
 import { intervalToDuration } from 'date-fns';
 import contentLink from '@/mixins/contentlink';
+import { getPlexMovieSorts, movieSortColumns, withMovieSortFallbacks } from '@/utils/plexmoviesort';
+
+const pageNumber = (value) => {
+  const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(number) && number >= 0 ? number : null;
+};
 
 export default {
   name: 'PlexLibrary',
@@ -113,6 +197,15 @@ export default {
     sortDesc: [],
     backgroundAbortController: null,
     childrenAbortController: null,
+    movieDetailsAbortController: null,
+    movieDetailsRequested: false,
+    nativeMovieSorts: null,
+    movieSort: null,
+    movieSortDescending: false,
+    movieOffset: 0,
+    movieTotal: null,
+    moviePageFailed: false,
+    moviePageKeys: new Set(),
 
     headers: {
       show: [
@@ -121,12 +214,7 @@ export default {
         { text: 'Unplayed', value: 'viewedLeafCount' },
       ],
 
-      movie: [
-        { text: 'Title', value: 'title' },
-        { text: 'Year', value: 'year' },
-        { text: 'Duration', value: 'duration' },
-        { text: 'Progress', value: 'viewOffset' },
-      ],
+      movie: movieSortColumns,
     },
   }),
 
@@ -188,7 +276,50 @@ export default {
         .libraries[this.sectionId.toString()];
     },
 
+    isMovieLibrary() {
+      return this.library.type === 'movie';
+    },
+
+    showMovieTableHeader() {
+      return this.isMovieLibrary && !this.$vuetify.breakpoint.mobile;
+    },
+
+    movieSortOptions() {
+      return withMovieSortFallbacks(this.nativeMovieSorts ?? []);
+    },
+
+    movieSortChoices() {
+      return [{ key: '', title: 'Library default' }, ...this.movieSortOptions];
+    },
+
+    selectedMovieSortOption() {
+      if (!this.movieSort) return undefined;
+      const exact = this.movieSortOptions.find(({ key }) => key === this.movieSort.key);
+      const column = movieSortColumns.find(({ sortKeys }) => sortKeys.includes(this.movieSort.key));
+      return exact ?? (column && this.movieSortForColumn(column));
+    },
+
+    movieSortPickerValue() {
+      if (!this.movieSort) return this.movieSortChoices[0];
+      const key = this.selectedMovieSortOption?.key ?? this.movieSort.key;
+      // Keep the effective expression until the user selects the advertised option again.
+      return key === this.movieSort.key ? this.movieSort : {
+        ...this.movieSort, key, legacyKey: this.movieSort.key,
+      };
+    },
+
+    movieSortParam() {
+      if (!this.movieSort) return '';
+      return this.movieSortDescending ? this.movieSort.descKey : this.movieSort.key;
+    },
+
+    showLoadSentinel() {
+      return !this.stopNewContent
+        && (!this.isMovieLibrary || (!this.moviePageFailed && !this.childrenAbortController));
+    },
+
     totalItems() {
+      if (this.isMovieLibrary && this.movieTotal !== null) return this.movieTotal;
       return this.GET_SERVER_LIBRARY_SIZE({
         machineIdentifier: this.machineIdentifier,
         sectionId: this.sectionId,
@@ -198,11 +329,27 @@ export default {
 
   watch: {
     combinedKey: {
-      handler() {
+      handler(keys, previousLibrary) {
+        this.abortChildrenRequests();
+        this.abortMovieDetails();
+        this.movieDetailsRequested = false;
+        this.nativeMovieSorts = null;
+        this.movieSort = null;
+        this.movieSortDescending = false;
         this.stopNewContent = false;
         this.contents = [];
         this.itemsPerPage = 0;
         this.setupCrumbs();
+        if (this.isMovieLibrary) {
+          this.resetMoviePages();
+          if (!this.totalItems) {
+            this.abortBackgroundRequests();
+            return undefined;
+          }
+        } else if (previousLibrary && this.library.type === 'show') {
+          // A reused, still-visible sentinel does not emit a fresh intersection.
+          this.fetchMoreContent();
+        }
         return this.fetchRandomBackground();
       },
       immediate: true,
@@ -210,12 +357,13 @@ export default {
 
     combinedSortKey: {
       handler() {
-        return this.onSortChange();
+        return this.isMovieLibrary ? undefined : this.onSortChange();
       },
       deep: true,
     },
 
     IS_LIBRARY_LIST_VIEW() {
+      if (this.isMovieLibrary) return;
       this.stopNewContent = false;
       this.contents = [];
       this.itemsPerPage = 0;
@@ -228,11 +376,14 @@ export default {
   beforeDestroy() {
     this.abortBackgroundRequests();
     this.abortChildrenRequests();
+    this.abortMovieDetails();
   },
 
   methods: {
     ...mapActions('plexservers', [
       'FETCH_LIBRARY_CONTENTS',
+      'FETCH_MOVIE_LIBRARY_PAGE',
+      'FETCH_LIBRARY_DETAILS',
       'FETCH_AND_SET_RANDOM_BACKGROUND_IMAGE',
     ]),
 
@@ -269,7 +420,11 @@ export default {
 
     async onIntersect(entries, observer, isIntersecting) {
       if (isIntersecting && !this.childrenAbortController) {
-        await this.fetchMoreContent();
+        if (this.isMovieLibrary) {
+          await this.fetchMoviePage();
+        } else {
+          await this.fetchMoreContent();
+        }
       }
     },
 
@@ -293,6 +448,146 @@ export default {
       }
     },
 
+    movieHeaderDirection({ sortKeys }) {
+      if (!sortKeys.includes(this.selectedMovieSortOption?.key)) return undefined;
+      return this.movieSortDescending ? 'descending' : 'ascending';
+    },
+
+    movieSortForColumn({ sortKeys }) {
+      return sortKeys.map((key) => this.movieSortOptions.find((option) => option.key === key))
+        .find(Boolean);
+    },
+
+    sortMovieColumn(column) {
+      if (this.movieHeaderDirection(column)) {
+        this.toggleMovieSortDirection();
+      } else {
+        this.selectMovieSort(this.movieSortForColumn(column).key);
+      }
+    },
+
+    toggleMovieSortDirection() {
+      const sort = this.selectedMovieSortOption;
+      if (sort) this.setMovieSort(sort, !this.movieSortDescending);
+    },
+
+    selectMovieSort(key) {
+      const sort = this.movieSortOptions.find((option) => option.key === key);
+      if ((sort ?? null) === this.movieSort) return;
+      this.setMovieSort(sort ?? null, sort?.defaultDescending);
+    },
+
+    setMovieSort(sort, descending) {
+      const previousSort = this.movieSortParam;
+      this.movieSort = sort;
+      this.movieSortDescending = Boolean(sort?.descKey && descending);
+      if (this.movieSortParam !== previousSort) {
+        this.resetMoviePages();
+      }
+    },
+
+    resetMoviePages() {
+      this.abortChildrenRequests();
+      this.stopNewContent = false;
+      this.contents = [];
+      this.movieOffset = 0;
+      this.movieTotal = null;
+      this.moviePageFailed = false;
+      this.moviePageKeys.clear();
+      return this.fetchMoviePage();
+    },
+
+    abortMovieDetails() {
+      this.movieDetailsAbortController?.abort();
+      this.movieDetailsAbortController = null;
+    },
+
+    isCurrentMovieLibrary({ machineIdentifier, sectionId }) {
+      return machineIdentifier === this.machineIdentifier && sectionId === this.sectionId
+        && this.isMovieLibrary;
+    },
+
+    async discoverMovieSorts(page, library) {
+      if (this.nativeMovieSorts !== null) return;
+      const sorts = getPlexMovieSorts(page);
+      if (sorts.length) {
+        this.abortMovieDetails();
+        this.nativeMovieSorts = sorts;
+        return;
+      }
+      if (this.movieDetailsRequested) return;
+
+      const controller = new AbortController();
+      this.movieDetailsRequested = true;
+      this.movieDetailsAbortController = controller;
+      let fallback = [];
+      try {
+        const details = await this.FETCH_LIBRARY_DETAILS({ ...library, signal: controller.signal });
+        fallback = getPlexMovieSorts(details);
+      } catch {
+        // Movie pages and compatibility sorts remain available if discovery fails.
+      }
+      if (this.movieDetailsAbortController === controller && this.isCurrentMovieLibrary(library)) {
+        if (fallback.length) this.nativeMovieSorts = fallback;
+        this.movieDetailsAbortController = null;
+      }
+    },
+
+    appendMoviePage(page, start) {
+      const { Metadata } = page;
+      const total = pageNumber(page.totalSize) ?? this.movieTotal;
+      const offset = pageNumber(page.offset) ?? start;
+      const next = start + Metadata.length;
+
+      if (!Metadata.length && ((total !== null && start < total) || pageNumber(page.size) > 0)) {
+        if (offset === start) this.movieTotal = total;
+        this.moviePageFailed = true;
+        return;
+      }
+
+      if (Metadata.length) {
+        const pageKey = JSON.stringify(Metadata.map(({ ratingKey }) => String(ratingKey)));
+        if (offset !== start || this.moviePageKeys.has(pageKey)) {
+          this.moviePageFailed = true;
+          return;
+        }
+        this.moviePageKeys.add(pageKey);
+        this.contents.push(...Metadata);
+      }
+      this.movieOffset = next;
+      this.movieTotal = total;
+      this.stopNewContent = !Metadata.length || (total !== null && next >= total);
+    },
+
+    async fetchMoviePage() {
+      if (this.childrenAbortController || this.stopNewContent) return;
+      const library = this.combinedKey;
+      const start = this.movieOffset;
+      const controller = new AbortController();
+      this.childrenAbortController = controller;
+      this.moviePageFailed = false;
+      const isCurrentRequest = () => this.childrenAbortController === controller
+        && this.isCurrentMovieLibrary(library);
+
+      try {
+        const page = await this.FETCH_MOVIE_LIBRARY_PAGE({
+          ...library,
+          start,
+          size: this.batchSize,
+          sort: this.movieSortParam,
+          signal: controller.signal,
+        });
+        if (isCurrentRequest()) {
+          this.appendMoviePage(page, start);
+          if (start === 0 && !this.moviePageFailed) this.discoverMovieSorts(page, library);
+        }
+      } catch {
+        if (isCurrentRequest()) this.moviePageFailed = true;
+      } finally {
+        if (isCurrentRequest()) this.childrenAbortController = null;
+      }
+    },
+
     async onSortChange() {
       this.abortChildrenRequests();
 
@@ -312,6 +607,8 @@ export default {
         sort: this.sortParam,
         signal,
       });
+
+      if (signal.aborted) return;
 
       results.forEach((result) => {
         this.contents.push(result);
@@ -336,7 +633,7 @@ export default {
 
       try {
         await this.fetchMoreContentCriticalSection(controller.signal);
-        this.childrenAbortController = null;
+        if (this.childrenAbortController === controller) this.childrenAbortController = null;
       } catch (e) {
         if (!controller.signal.aborted) {
           throw e;
