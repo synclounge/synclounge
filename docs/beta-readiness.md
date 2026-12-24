@@ -39,15 +39,27 @@ Record any failures found during validation as defects.
 - [ ] With auto-play enabled and another item queued, press Stop and verify
   playback stays stopped without advancing the playlist.
 
-## Pending movie sorting beta validation
+## Native library sorting validation
 
-Engineering acceptance and targeted live alpha validation for native Plex movie
-sorting are complete. Beta covers routine interface use and a wider range of
-Plex server versions, library configurations, and viewer permissions. See the
-[alpha validation summary](current-implementation.md#native-library-sorting-parity-01).
+### Alpha acceptance
+
+Native Library Sorting Parity 01 completed engineering acceptance and targeted
+live alpha validation for Plex movies. See the
+[Parity 01 validation summary](current-implementation.md#native-library-sorting-parity-01).
+
+Native Library Sorting Parity 02 passed targeted alpha validation on
+December 24, 2026. The checks covered native sort discovery, sort direction and
+pagination in TV Shows and Other Videos, and sort reset when switching directly
+between those library types. See the
+[Parity 02 validation summary](current-implementation.md#native-library-sorting-parity-02).
+
+### Remaining beta acceptance
+
+Beta covers routine interface use and a wider range of Plex server versions,
+library configurations, and viewer permissions.
 
 - [ ] Check that sort selection and direction controls are easy to use at
-  mobile and narrow viewport widths, and that movie list field labels remain
+  mobile and narrow viewport widths, and that movie and TV list labels remain
   visible and understandable.
 - [ ] Compare the available sort options and ordering with Plex across library
   configurations and viewer permission levels.
@@ -55,6 +67,10 @@ Plex server versions, library configurations, and viewer permissions. See the
   that the new section loads without extra scrolling or stale results.
 - [ ] Exercise additional advertised sorts across supported Plex environments,
   including loading more results and switching between list and tile layouts.
+- [ ] Check that a sorted top-level TV library opens the expected show and that
+  Other Videos with sparse metadata remain usable in both layouts.
+- [ ] From the detached Host Controller, open a sorted show and confirm that
+  the room and controller context carry through to season navigation.
 
 ## Current constraints
 

@@ -24,7 +24,6 @@ function load(relativePath) {
   });
   const module = { exports: {} };
   const testRequire = (request) => {
-    if (request === '@/mixins/contentlink') return {};
     if (request.startsWith('@/')) return load(`${request.slice(2)}.js`);
     if (request.startsWith('.')) {
       return load(path.join(path.dirname(relativePath), `${request}.js`));
@@ -44,9 +43,11 @@ function load(relativePath) {
   return module.exports;
 }
 
-const { getPlexMovieSorts } = load('utils/plexmoviesort.js');
+const { getPlexLibrarySorts } = load('utils/plexlibrarysort.js');
 const libraryActions = load('store/modules/plexservers/actions.js').default;
 const libraryView = load('views/PlexLibrary.vue').default;
+const thumbnail = load('components/PlexThumbnail.vue').default;
+const router = load('router/index.js').default;
 const title = {
   key: 'titleSort', title: 'Name', descKey: 'titleSort:desc', defaultDirection: 'asc',
 };
@@ -61,7 +62,29 @@ const random = { key: 'movie.random', title: 'Synthetic shuffle', descKey: 'rand
 const invalid = [{ key: '' }, null, { key: 'novelty', title: [] }, { key: 'noLabel' }];
 const typed = (Sort) => [{ type: '1', Sort }];
 const primary = (sorts) => ({ Meta: { Type: typed(sorts) } });
-const item = (number) => ({ ratingKey: `fixture-${number}`, title: `Synthetic movie ${number}` });
+const showTitle = { ...title, key: 'show.titleSort', descKey: 'show.titleSort:desc' };
+const showYear = {
+  key: 'year', title: 'Year', descKey: 'year:desc', defaultDirection: 'desc',
+};
+const unwatched = {
+  key: 'unviewedLeafCount',
+  title: 'Unwatched',
+  descKey: 'unviewedLeafCount:desc',
+  defaultDirection: 'desc',
+};
+const lastEpisode = {
+  key: 'episode.addedAt,show.titleSort',
+  title: 'Last Episode Date Added',
+  descKey: 'episode.addedAt:desc,show.titleSort',
+  defaultDirection: 'desc',
+};
+const showSorts = [showTitle, showYear, unwatched, lastEpisode];
+const showPage = (sorts = showSorts) => ({
+  Meta: { Type: [...typed([compound]), { type: 'show', Sort: sorts }] },
+});
+const item = (number, type = 'movie') => ({
+  ratingKey: `fixture-${number}`, title: `Synthetic item ${number}`, type,
+});
 const tick = () => new Promise((resolve) => { setImmediate(resolve); });
 
 function deferred() {
@@ -70,12 +93,16 @@ function deferred() {
   return { promise, resolve };
 }
 
-function createBrowser(respond, sectionId = 'movies') {
+function createBrowser(respond, sectionId = 'movies', controller = false) {
   const requests = [];
+  const destinations = [];
   const libraries = {
     movies: { title: 'Synthetic movies', type: 'movie', size: 57 },
     empty: { title: 'Synthetic empty library', type: 'movie', size: 0 },
     other: { title: 'Synthetic other movies', type: 'movie', size: 2 },
+    videos: {
+      title: 'Synthetic personal videos', type: 'movie', scanner: 'Plex Video Files', size: 2,
+    },
     shows: { title: 'Synthetic shows', type: 'show', size: 2 },
     'other-shows': { title: 'Synthetic other shows', type: 'show', size: 2 },
   };
@@ -106,13 +133,31 @@ function createBrowser(respond, sectionId = 'movies') {
   });
   const view = new Vue({
     ...libraryView,
+    components: { PlexThumbnail: thumbnail },
     store,
     propsData: { machineIdentifier: 'fixture-server', sectionId },
     beforeCreate() {
       this.$vuetify = { breakpoint: Vue.observable({ mobile: false }) };
+      Object.defineProperties(this, {
+        $route: {
+          value: router.resolve({
+            name: 'PlexLibrary',
+            params: {
+              machineIdentifier: 'fixture-server',
+              sectionId,
+              room: 'fixture-room',
+              server: 'socket.example.test',
+            },
+            query: controller ? { controller: '1' } : {},
+          }).route,
+        },
+        $router: { value: { push: (target) => destinations.push(router.resolve(target).route) } },
+      });
     },
   });
-  return { view, requests, store };
+  return {
+    view, requests, store, destinations,
+  };
 }
 
 function findNode(nodes, match) {
@@ -131,15 +176,27 @@ function renderControls(view) {
   const headers = table.data.scopedSlots.header({});
   const titleHeader = findNode(headers, ({ tag }) => tag === 'th');
   const button = findNode([titleHeader], ({ tag }) => tag === 'button');
-  return { picker, titleHeader, button };
+  return {
+    picker, titleHeader, button, headers,
+  };
 }
 
-function pickMovieSort(view, key) {
+function pickLibrarySort(view, key) {
   const { picker } = renderControls(view);
   picker.data.on.input(picker.data.attrs.items.find((option) => option.key === key));
 }
 
+function libraryHeader(view, columnIndex) {
+  const { headers } = renderControls(view);
+  return findNode(headers, ({ tag }) => tag === 'tr').children[columnIndex];
+}
+
+function clickLibraryHeader(view, columnIndex) {
+  findNode([libraryHeader(view, columnIndex)], ({ tag }) => tag === 'button').data.on.click();
+}
+
 function checkDescriptors() {
+  const movieSorts = (container) => getPlexLibrarySorts(container, 'movie');
   const expected = [
     {
       key: title.key, title: title.title, descKey: title.descKey, defaultDescending: false,
@@ -155,14 +212,28 @@ function checkDescriptors() {
     },
   ];
   const descriptors = [title, compound, forwardOnly, random, ...invalid, title];
-  assert.deepStrictEqual(getPlexMovieSorts(primary(descriptors)), expected);
-  assert.deepStrictEqual(getPlexMovieSorts({ Type: typed(descriptors) }), expected);
-  assert.deepStrictEqual(getPlexMovieSorts({ Directory: typed(descriptors) }), expected);
-  assert.deepStrictEqual(getPlexMovieSorts({
+  assert.deepStrictEqual(movieSorts(primary(descriptors)), expected);
+  assert.deepStrictEqual(movieSorts({ Type: typed(descriptors) }), expected);
+  assert.deepStrictEqual(movieSorts({ Directory: typed(descriptors) }), expected);
+  assert.deepStrictEqual(movieSorts({
     ...primary([null, random]), Type: [{ type: 'show', Sort: descriptors }],
   }), []);
-  assert.deepStrictEqual(getPlexMovieSorts({ Type: { Sort: descriptors } }), []);
-  assert.deepStrictEqual(getPlexMovieSorts(undefined), []);
+  assert.deepStrictEqual(movieSorts({ Type: { Sort: descriptors } }), []);
+  assert.deepStrictEqual(movieSorts(undefined), []);
+  const tv = getPlexLibrarySorts({
+    Meta: { Type: [...typed([title]), { type: 'episode', Sort: [forwardOnly] }] },
+    Type: [{ type: 2, Sort: [lastEpisode, random] }],
+    Directory: [{ type: 'show', Sort: [unwatched] }],
+  }, 'show');
+  assert.deepStrictEqual(tv, [{
+    key: lastEpisode.key,
+    title: lastEpisode.title,
+    descKey: lastEpisode.descKey,
+    defaultDescending: true,
+  }]);
+  assert.strictEqual(getPlexLibrarySorts({
+    Directory: [{ type: '2', Sort: [unwatched] }],
+  }, 'show')[0].key, unwatched.key);
 }
 
 async function checkPrimaryAndControls() {
@@ -185,11 +256,11 @@ async function checkPrimaryAndControls() {
   assert.strictEqual(view.showLoadSentinel, true);
   assert.strictEqual(requests.length, 1);
   assert.strictEqual(requests[0].params.sort, undefined);
-  assert.deepStrictEqual(view.movieSortOptions.map(({ key }) => key), [
+  assert.deepStrictEqual(view.librarySortOptions.map(({ key }) => key), [
     title.key, compound.key, forwardOnly.key, 'year', 'duration', 'viewOffset',
   ]);
   assert.strictEqual(renderControls(view).picker.data.attrs.value.key, '');
-  pickMovieSort(view, compound.key);
+  pickLibrarySort(view, compound.key);
   await tick();
   assert.strictEqual(view.contents[0].ratingKey, 'fixture-56');
   assert.strictEqual(requests[1].params['X-Plex-Container-Start'], 0);
@@ -207,9 +278,9 @@ async function checkPrimaryAndControls() {
   store.commit('TOGGLE_LIBRARY_LIST_VIEW');
   await tick();
   assert.strictEqual(requests.length, 4);
-  assert.strictEqual(view.movieOffset, 57);
+  assert.strictEqual(view.libraryOffset, 57);
   assert.strictEqual(view.contents.length, 57);
-  assert.strictEqual(view.movieSortParam, compound.descKey);
+  assert.strictEqual(view.librarySortParam, compound.descKey);
   store.commit('TOGGLE_LIBRARY_LIST_VIEW');
   await tick();
   assert.strictEqual(requests.length, 4);
@@ -224,13 +295,13 @@ async function checkPrimaryAndControls() {
   controls = renderControls(view);
   assert.strictEqual(controls.titleHeader.data.attrs['aria-sort'], 'descending');
   assert.strictEqual(requests[requests.length - 1].params.sort, title.descKey);
-  pickMovieSort(view, forwardOnly.key);
+  pickLibrarySort(view, forwardOnly.key);
   await tick();
   const beforeToggle = requests.length;
-  view.toggleMovieSortDirection();
+  view.toggleLibrarySortDirection();
   assert.strictEqual(requests.length, beforeToggle);
-  assert.strictEqual(view.movieSortParam, forwardOnly.key);
-  pickMovieSort(view, '');
+  assert.strictEqual(view.librarySortParam, forwardOnly.key);
+  pickLibrarySort(view, '');
   await tick();
   assert.strictEqual(requests[requests.length - 1].params.sort, undefined);
   view.$destroy();
@@ -243,7 +314,7 @@ async function checkSecondaryAndCompatibility() {
     : details.promise));
   await tick();
   assert.deepStrictEqual(requests[1].params, { includeDetails: 1 });
-  view.selectMovieSort('year');
+  view.selectLibrarySort('year');
   await tick();
   assert.strictEqual(requests[2].params.sort, 'year');
   details.resolve({
@@ -262,9 +333,9 @@ async function checkSecondaryAndCompatibility() {
   });
   await tick();
   assert.strictEqual(requests.length, 3);
-  assert.strictEqual(view.movieSortParam, 'year');
-  assert.strictEqual(view.nativeMovieSorts.length, 3);
-  pickMovieSort(view, 'year');
+  assert.strictEqual(view.librarySortParam, 'year');
+  assert.strictEqual(view.nativeLibrarySorts.length, 3);
+  pickLibrarySort(view, 'year');
   await tick();
   assert.strictEqual(requests[3].params.sort, 'year:desc,titleSort');
   view.$destroy();
@@ -278,19 +349,19 @@ async function checkSecondaryAndCompatibility() {
     };
   });
   await tick();
-  assert.deepStrictEqual(fallback.view.movieSortOptions.map(({ key }) => key), [
+  assert.deepStrictEqual(fallback.view.librarySortOptions.map(({ key }) => key), [
     'title', 'year', 'duration', 'viewOffset',
   ]);
-  fallback.view.selectMovieSort('title');
+  fallback.view.selectLibrarySort('title');
   await tick();
-  assert.strictEqual(fallback.view.movieSortParam, 'title');
-  assert.deepStrictEqual(fallback.view.movieSortOptions.map(({ key }) => key), [
+  assert.strictEqual(fallback.view.librarySortParam, 'title');
+  assert.deepStrictEqual(fallback.view.librarySortOptions.map(({ key }) => key), [
     'titleSort', compound.key, 'year', 'duration', 'viewOffset',
   ]);
   const controls = renderControls(fallback.view);
   assert.strictEqual(controls.picker.data.attrs.value.key, 'titleSort');
   const displayedTitle = controls.picker.data.attrs.value;
-  assert.notDeepStrictEqual(displayedTitle, fallback.view.selectedMovieSortOption);
+  assert.notDeepStrictEqual(displayedTitle, fallback.view.selectedLibrarySortOption);
   assert.strictEqual(controls.titleHeader.data.attrs['aria-sort'], 'ascending');
   assert.strictEqual(fallback.requests.length, 3);
   controls.button.data.on.click();
@@ -298,7 +369,7 @@ async function checkSecondaryAndCompatibility() {
   assert.strictEqual(fallback.requests[3].params.sort, 'titleSort:desc');
   const sortedHeader = renderControls(fallback.view).titleHeader;
   assert.strictEqual(sortedHeader.data.attrs['aria-sort'], 'descending');
-  fallback.view.selectMovieSort('viewOffset');
+  fallback.view.selectLibrarySort('viewOffset');
   await tick();
   assert.strictEqual(fallback.requests[4].params.sort, 'viewOffset');
   const discovery = fallback.requests.filter(({ path: route }) => !route.endsWith('/all'));
@@ -312,26 +383,26 @@ async function checkPaginationAndRetry() {
     page += 1;
     if (page === 1) return { ...primary([title]), Metadata: [item(1)] };
     if (page === 2) throw new Error('Synthetic page failure');
-    if (page === 3) return { offset: 0, Metadata: [item(1)] };
+    if (page === 3) return { offset: 0, Metadata: [item(99)] };
     if (page === 4) return { Metadata: [item(1)] };
     if (page === 5) return { offset: 1, Metadata: [item(2)] };
     return { size: 0 };
   });
   await tick();
   assert.strictEqual(view.stopNewContent, false);
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, true);
+  await view.fetchLibraryPage();
+  assert.strictEqual(view.libraryPageFailed, true);
   assert.strictEqual(view.childrenAbortController, null);
   assert.strictEqual(view.contents.length, 1);
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, true);
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, true);
-  assert.strictEqual(view.movieOffset, 1);
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, false);
+  await view.fetchLibraryPage();
+  assert.strictEqual(view.libraryPageFailed, true);
+  await view.fetchLibraryPage();
+  assert.strictEqual(view.libraryPageFailed, true);
+  assert.strictEqual(view.libraryOffset, 1);
+  await view.fetchLibraryPage();
+  assert.strictEqual(view.libraryPageFailed, false);
   assert.strictEqual(view.contents.length, 2);
-  await view.fetchMoviePage();
+  await view.fetchLibraryPage();
   assert.deepStrictEqual(requests.map(({ params }) => params['X-Plex-Container-Start']), [
     0, 1, 1, 1, 1, 2,
   ]);
@@ -346,51 +417,81 @@ async function checkPaginationAndRetry() {
   empty.view.$destroy();
 }
 
-async function checkEmptyNonfinalPage() {
+async function checkEmptyTerminalPage(sectionId) {
+  const isShow = sectionId === 'shows';
+  const firstPage = {
+    ...(isShow ? showPage() : primary([title])),
+    Metadata: [item(1, isShow ? 'show' : 'movie')],
+  };
+  const { view, requests } = createBrowser(({ params }) => (
+    params['X-Plex-Container-Start'] ? { offset: 0, size: 0 } : firstPage
+  ), sectionId);
+  await tick();
+  assert.strictEqual(view.libraryTotal, null);
+  await view.onIntersect([], null, true);
+  assert.strictEqual(view.stopNewContent, true);
+  assert.strictEqual(view.libraryPageFailed, false);
+  assert.strictEqual(view.showLoadSentinel, false);
+  assert.deepStrictEqual(view.contents.map(({ ratingKey }) => ratingKey), ['fixture-1']);
+  await view.onIntersect([], null, true);
+  assert.deepStrictEqual(requests.map(({ params }) => params['X-Plex-Container-Start']), [0, 1]);
+  view.$destroy();
+}
+
+async function checkEmptyNonfinalPage(sectionId = 'movies') {
   let attempt = 0;
+  const isShow = sectionId === 'shows';
+  const type = isShow ? 'show' : 'movie';
   const { view, requests } = createBrowser(({ params }) => {
     const offset = params['X-Plex-Container-Start'];
-    if (!offset) return { ...primary([title]), Metadata: [item(1)], totalSize: 2 };
+    if (!offset) {
+      return {
+        ...(isShow ? showPage() : primary([title])), Metadata: [item(1, type)],
+      };
+    }
     attempt += 1;
-    if (attempt === 1) return { offset, size: 0, totalSize: 2 };
-    if (attempt === 2) return { offset, size: 0, Metadata: [] };
-    return { offset, size: 1, Metadata: [item(2)] };
-  });
+    if (attempt === 1) return { offset: 0, size: 1 };
+    if (attempt === 2) return { offset: 0, size: 0, totalSize: 2 };
+    if (attempt === 3) return { offset, size: 0, totalSize: 2 };
+    if (attempt === 4) return { offset, size: 0, Metadata: [] };
+    return { offset, size: 1, Metadata: [item(2, type)] };
+  }, sectionId);
   await tick();
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, true);
-  assert.strictEqual(view.showLoadSentinel, false);
-  assert.strictEqual(view.stopNewContent, false);
-  assert.strictEqual(view.movieOffset, 1);
-  assert.deepStrictEqual(view.contents.map(({ ratingKey }) => ratingKey), ['fixture-1']);
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, true);
-  assert.strictEqual(view.movieOffset, 1);
-  await view.fetchMoviePage();
-  assert.strictEqual(view.moviePageFailed, false);
+  for (let retry = 0; retry < 4; retry += 1) {
+    // Each empty response must keep the current offset available for another manual retry.
+    // eslint-disable-next-line no-await-in-loop
+    await view.fetchLibraryPage();
+    assert.strictEqual(view.libraryPageFailed, true);
+    assert.strictEqual(view.showLoadSentinel, false);
+    assert.strictEqual(view.stopNewContent, false);
+    assert.strictEqual(view.libraryOffset, 1);
+    assert.deepStrictEqual(view.contents.map(({ ratingKey }) => ratingKey), ['fixture-1']);
+  }
+  await view.fetchLibraryPage();
+  assert.strictEqual(view.libraryPageFailed, false);
   assert.strictEqual(view.stopNewContent, true);
   const loadedKeys = view.contents.map(({ ratingKey }) => ratingKey);
   const starts = requests.map(({ params }) => params['X-Plex-Container-Start']);
   assert.deepStrictEqual(loadedKeys, ['fixture-1', 'fixture-2']);
-  assert.deepStrictEqual(starts, [0, 1, 1, 1]);
+  assert.deepStrictEqual(starts, [0, 1, 1, 1, 1, 1]);
   view.$destroy();
 }
 
-async function checkRequestOwnership() {
+async function checkRequestOwnership(nextSection = 'other') {
   const staleDetails = deferred();
   const stalePage = deferred();
   const supersededPage = deferred();
   const newPage = deferred();
   const { view, requests } = createBrowser(({ path: route, params }) => {
     if (!route.endsWith('/all')) return staleDetails.promise;
-    if (route.includes('/other/')) return newPage.promise;
+    if (route.includes(`/${nextSection}/`)) return newPage.promise;
     if (params.sort === 'duration') return supersededPage.promise;
     if (params['X-Plex-Container-Start']) return stalePage.promise;
     return { Metadata: [item(1)] };
   });
   await tick();
-  const loadingMore = view.fetchMoviePage();
-  view.selectMovieSort('duration');
+  const loadingMore = view.fetchLibraryPage();
+  view.selectLibrarySort('duration');
   await tick();
   assert.strictEqual(requests[2].signal.aborted, true);
   const sortController = view.childrenAbortController;
@@ -399,7 +500,7 @@ async function checkRequestOwnership() {
   assert.strictEqual(view.childrenAbortController, sortController);
   assert.strictEqual(view.contents.length, 0);
 
-  view.sectionId = 'other';
+  view.sectionId = nextSection;
   await tick();
   assert.strictEqual(requests[1].signal.aborted, true);
   assert.strictEqual(requests[3].signal.aborted, true);
@@ -407,13 +508,18 @@ async function checkRequestOwnership() {
   supersededPage.resolve({ ...primary([compound]), Metadata: [item(2)] });
   staleDetails.resolve({ Type: typed([compound]) });
   await tick();
-  assert.strictEqual(view.nativeMovieSorts, null);
+  assert.strictEqual(view.nativeLibrarySorts, null);
   assert.strictEqual(view.childrenAbortController.signal.aborted, false);
   assert.strictEqual(view.contents.length, 0);
-  newPage.resolve({ ...primary([title]), Metadata: [item(3)], totalSize: 1 });
+  const isShow = nextSection === 'shows';
+  newPage.resolve({
+    ...(isShow ? showPage() : primary([title])),
+    Metadata: [item(3, isShow ? 'show' : 'movie')],
+    totalSize: 1,
+  });
   await tick();
   assert.strictEqual(view.contents[0].ratingKey, 'fixture-3');
-  assert.strictEqual(view.nativeMovieSorts[0].key, title.key);
+  assert.strictEqual(view.nativeLibrarySorts[0].key, isShow ? showTitle.key : title.key);
   assert.strictEqual(view.childrenAbortController, null);
   view.machineIdentifier = 'fixture-second-server';
   await tick();
@@ -423,26 +529,227 @@ async function checkRequestOwnership() {
   view.$destroy();
 }
 
-async function checkNonMovieContract() {
+async function checkTelevisionSorts() {
   const { view, requests, store } = createBrowser(() => ({
-    librarySectionID: 'shows', Metadata: [item(1)], totalSize: 1,
+    ...showPage(), librarySectionID: 'shows', Metadata: [item(1, 'show')], totalSize: 1,
   }), 'shows');
   await tick();
-  assert.strictEqual(requests.length, 0);
-  await view.onIntersect([], null, true);
+  assert.strictEqual(requests.length, 1, 'Ordinary descriptors need no details request');
   assert.strictEqual(requests[0].params.sort, undefined);
-  assert.deepStrictEqual(view.contents.map((movie) => ({ ...movie })), [{
-    ...item(1), librarySectionID: 'shows', machineIdentifier: 'fixture-server',
+  assert.deepStrictEqual(view.contents.map((show) => ({ ...show })), [{
+    ...item(1, 'show'), librarySectionID: 'shows', machineIdentifier: 'fixture-server',
   }]);
-  view.sortBy = ['viewedLeafCount'];
-  view.sortDesc = [true];
+  assert.deepStrictEqual(
+    view.librarySortOptions.map(({ key }) => key),
+    showSorts.map(({ key }) => key),
+  );
+
+  clickLibraryHeader(view, 0);
   await tick();
-  assert.strictEqual(requests[1].params.sort, 'unviewedLeafCount:desc');
   assert.strictEqual(requests[1].params['X-Plex-Container-Start'], 0);
+  assert.strictEqual(requests[1].params.sort, showTitle.key);
+  assert.strictEqual(renderControls(view).titleHeader.data.attrs['aria-sort'], 'ascending');
+  clickLibraryHeader(view, 1);
+  await tick();
+  assert.strictEqual(requests[2].params.sort, showYear.descKey);
+  clickLibraryHeader(view, 2);
+  await tick();
+  assert.strictEqual(requests[3].params.sort, unwatched.descKey);
+  clickLibraryHeader(view, 2);
+  await tick();
+  assert.strictEqual(requests[4].params.sort, unwatched.key);
+  pickLibrarySort(view, lastEpisode.key);
+  await tick();
+  assert.strictEqual(requests[5].params.sort, lastEpisode.descKey);
   store.commit('TOGGLE_LIBRARY_LIST_VIEW');
   await tick();
-  assert.strictEqual(view.sortBy.length, 0);
+  const tiles = [view._render()]; // eslint-disable-line no-underscore-dangle
+  const picker = findNode(tiles, ({ tag }) => tag === 'v-select');
+  assert.strictEqual(picker.data.attrs.value.key, lastEpisode.key);
+  assert.strictEqual(view.libraryOffset, 1);
+  assert.strictEqual(view.contents[0].type, 'show');
+  assert.strictEqual(requests.length, 6);
+  picker.data.on.input({ key: '' });
+  await tick();
+  assert.strictEqual(requests[6].params.sort, undefined);
   assert(requests.every(({ path: route }) => route === '/library/sections/shows/all'));
+  view.$destroy();
+}
+
+async function checkCompoundColumnSorts(sectionId, compoundYear) {
+  const isShow = sectionId === 'shows';
+  const alternative = { ...compoundYear, key: 'year,rating', descKey: 'year:desc,rating' };
+  const nativeSorts = [compoundYear, alternative];
+  const hasExact = sectionId === 'movies';
+  if (hasExact) nativeSorts.push(showYear);
+  const { view, requests } = createBrowser(() => ({
+    ...(isShow ? showPage(nativeSorts) : primary(nativeSorts)),
+    Metadata: [item(1, isShow ? 'show' : 'movie')],
+    totalSize: 1,
+  }), sectionId);
+  await tick();
+  assert.deepStrictEqual(
+    view.librarySortOptions.filter(({ title: label }) => label === 'Year').map(({ key }) => key),
+    nativeSorts.map(({ key }) => key),
+  );
+
+  clickLibraryHeader(view, 1);
+  await tick();
+  assert.strictEqual(requests[1].params.sort, hasExact ? showYear.descKey : compoundYear.descKey);
+  assert.strictEqual(libraryHeader(view, 1).data.attrs['aria-sort'], 'descending');
+
+  pickLibrarySort(view, alternative.key);
+  await tick();
+  assert.strictEqual(requests[2].params.sort, alternative.descKey);
+  clickLibraryHeader(view, 1);
+  await tick();
+  assert.strictEqual(requests[3].params.sort, alternative.key);
+  assert.strictEqual(libraryHeader(view, 1).data.attrs['aria-sort'], 'ascending');
+  view.$destroy();
+}
+
+async function checkLateCompoundColumnSort() {
+  const details = deferred();
+  const nativeYear = {
+    ...showYear, key: 'show.year,show.titleSort', descKey: 'show.year:desc,show.titleSort',
+  };
+  const { view, requests } = createBrowser(({ path: route }) => (route.endsWith('/all')
+    ? { Metadata: [item(1, 'show')], totalSize: 1 } : details.promise), 'shows');
+  await tick();
+  clickLibraryHeader(view, 1);
+  await tick();
+  assert.strictEqual(requests[2].params.sort, 'year');
+  details.resolve({ Type: [{ type: 2, Sort: [nativeYear] }] });
+  await tick();
+  assert.strictEqual(requests.length, 3);
+  assert.strictEqual(view.librarySortParam, 'year');
+  assert.strictEqual(view.contents.length, 1);
+  assert.strictEqual(renderControls(view).picker.data.attrs.value.key, nativeYear.key);
+  assert.strictEqual(libraryHeader(view, 1).data.attrs['aria-sort'], 'ascending');
+  clickLibraryHeader(view, 1);
+  await tick();
+  assert.strictEqual(requests[3].params.sort, nativeYear.descKey);
+  assert.strictEqual(libraryHeader(view, 1).data.attrs['aria-sort'], 'descending');
+  view.$destroy();
+}
+
+async function checkTelevisionCompatibilityAndRecovery() {
+  const details = deferred();
+  const { view, requests, store } = createBrowser(({ path: route, params }) => {
+    if (!route.endsWith('/all')) return details.promise;
+    if (params.sort === unwatched.descKey) throw new Error('Synthetic unsupported sort');
+    return { ...primary([title]), Metadata: [item(1, 'show')], totalSize: 1 };
+  }, 'shows');
+  await tick();
+  assert.deepStrictEqual(requests[1].params, { includeDetails: 1 });
+  assert.deepStrictEqual(
+    view.librarySortOptions.map(({ key }) => key),
+    ['title', 'year', 'unviewedLeafCount'],
+  );
+  pickLibrarySort(view, 'title');
+  await tick();
+  assert.strictEqual(requests[2].params.sort, 'title');
+  details.resolve({ Directory: [{ type: 2, Sort: showSorts }] });
+  await tick();
+  assert.strictEqual(requests.length, 3);
+  assert.strictEqual(view.librarySortParam, 'title');
+  assert.strictEqual(renderControls(view).picker.data.attrs.value.key, showTitle.key);
+  pickLibrarySort(view, unwatched.key);
+  await tick();
+  assert.strictEqual(view.libraryPageFailed, true);
+  assert.strictEqual(view.childrenAbortController, null);
+  assert.strictEqual(view.showLoadSentinel, false);
+  const tree = [view._render()]; // eslint-disable-line no-underscore-dangle
+  const alert = findNode(tree, ({ tag }) => tag === 'v-alert');
+  const [retry, useDefault] = alert.children.filter(({ tag }) => tag === 'v-btn');
+  await retry.data.on.click();
+  assert.strictEqual(view.libraryPageFailed, true);
+  assert.deepStrictEqual(requests.slice(3).map(({ params }) => [
+    params.sort, params['X-Plex-Container-Start'],
+  ]), [[unwatched.descKey, 0], [unwatched.descKey, 0]]);
+  useDefault.data.on.click();
+  await tick();
+  assert.strictEqual(requests[5].params.sort, undefined);
+  assert.strictEqual(view.libraryPageFailed, false);
+  assert.strictEqual(view.contents.length, 1);
+  assert.strictEqual(requests.filter(({ path: route }) => !route.endsWith('/all')).length, 1);
+
+  const items = await store.dispatch('plexservers/FETCH_LIBRARY_CONTENTS', {
+    machineIdentifier: 'fixture-server', sectionId: 'shows', start: 0, size: 1,
+  });
+  assert.deepStrictEqual(items, [{
+    ...item(1, 'show'), machineIdentifier: 'fixture-server', librarySectionID: undefined,
+  }]);
+  view.$destroy();
+}
+
+async function checkPersonalVideos() {
+  const { view, requests } = createBrowser(() => ({
+    ...primary([title]), Metadata: [{ ...item(1), viewOffset: 1000 }], totalSize: 1,
+  }), 'videos');
+  await tick();
+  assert.strictEqual(requests.length, 1);
+  assert.strictEqual(view.library.scanner, 'Plex Video Files');
+  assert.strictEqual(view.librarySortOptions[0].key, title.key);
+  assert.strictEqual(view.contents[0].type, 'movie');
+  const tree = [view._render()]; // eslint-disable-line no-underscore-dangle
+  const table = findNode(tree, ({ tag }) => tag === 'v-data-table');
+  const slots = table.data.scopedSlots;
+  assert.strictEqual(slots['item.duration']({ item: view.contents[0] })[0].text.trim(), '—');
+  const progress = slots['item.viewOffset']({ item: view.contents[0] });
+  assert(!findNode(progress, ({ tag }) => tag === 'span'));
+  view.$destroy();
+}
+
+async function checkNavigation(sectionId, controller) {
+  const isShow = sectionId === 'shows';
+  const { view, store, destinations } = createBrowser(() => ({
+    ...(isShow ? showPage() : primary([title])),
+    Metadata: [item(1, isShow ? 'show' : 'movie')],
+    totalSize: 1,
+  }), sectionId, controller);
+  await tick();
+  let tree = [view._render()]; // eslint-disable-line no-underscore-dangle
+  const table = findNode(tree, ({ tag }) => tag === 'v-data-table');
+  table.data.on['click:row'](view.contents[0]);
+
+  store.commit('TOGGLE_LIBRARY_LIST_VIEW');
+  await tick();
+  tree = [view._render()]; // eslint-disable-line no-underscore-dangle
+  const tile = findNode(tree, (node) => node.componentOptions?.tag === 'PlexThumbnail');
+  const thumb = new tile.componentOptions.Ctor({
+    parent: view,
+    propsData: tile.componentOptions.propsData,
+    computed: {
+      imgUrl: () => '',
+      sizes: () => '',
+      srcset: () => '',
+      isInPlaylist: () => false,
+      isNominated: () => false,
+      showAddToPlaylistButton: () => false,
+      showNominateButton: () => false,
+    },
+    beforeCreate() {
+      Object.defineProperty(this, '$route', { value: view.$route });
+    },
+  });
+  // eslint-disable-next-line no-underscore-dangle
+  const card = findNode([thumb._render()], ({ tag }) => tag === 'v-card');
+  destinations.push(router.resolve(card.data.attrs.to).route);
+  destinations.forEach((route) => {
+    assert.strictEqual(route.name, 'PlexMedia');
+    assert.strictEqual(route.meta.protected, true);
+    assert.deepStrictEqual(route.params, {
+      machineIdentifier: 'fixture-server',
+      ratingKey: 'fixture-1',
+      room: 'fixture-room',
+      server: 'socket.example.test',
+    });
+    assert.deepStrictEqual(route.query, controller ? { controller: '1' } : {});
+  });
+  assert.strictEqual(destinations.length, 2);
+  thumb.$el = {}; // The Vue render test supplies no mounted thumbnail element.
+  thumb.$destroy();
   view.$destroy();
 }
 
@@ -559,26 +866,29 @@ function createSentinelMount() {
 async function checkTvSectionChange() {
   const oldPage = deferred();
   const newPage = deferred();
-  const { view, requests } = createBrowser(({ path: route }) => (
-    route.endsWith('/shows/all') ? oldPage.promise : newPage.promise
-  ), 'shows');
+  const { view, requests } = createBrowser(({ path: route, params }) => {
+    if (route.endsWith('/other-shows/all')) return newPage.promise;
+    if (params['X-Plex-Container-Start']) return oldPage.promise;
+    return { ...showPage(), Metadata: [item(1, 'show')], totalSize: 2 };
+  }, 'shows');
   const mount = createSentinelMount();
   try {
+    await tick();
     await mount.sync(view);
     assert.strictEqual(mount.observe.length, 1);
     mount.observe.shift()();
     view.sectionId = 'other-shows';
     await tick();
     await mount.sync(view);
-    assert.strictEqual(requests[0].signal.aborted, true);
-    assert.strictEqual(mount.observe.length, 0, 'The still-visible sentinel was reused');
-    assert.strictEqual(requests.length, 2, 'The new section must load without a new intersection');
-    assert.strictEqual(requests[1].path, '/library/sections/other-shows/all');
-    oldPage.resolve({ Metadata: [item(1)] });
+    assert.strictEqual(requests[1].signal.aborted, true);
+    assert.strictEqual(mount.observe.length, 0, 'The sentinel stays hidden while loading');
+    assert.strictEqual(requests.length, 3, 'The new section must load without a new intersection');
+    assert.strictEqual(requests[2].path, '/library/sections/other-shows/all');
+    oldPage.resolve({ Metadata: [item(3, 'show')] });
     await tick();
     assert.strictEqual(view.contents.length, 0);
-    assert.strictEqual(view.childrenAbortController.signal, requests[1].signal);
-    newPage.resolve({ Metadata: [item(2)] });
+    assert.strictEqual(view.childrenAbortController.signal, requests[2].signal);
+    newPage.resolve({ ...showPage(), Metadata: [item(2, 'show')], totalSize: 1 });
     await tick();
     assert.deepStrictEqual(view.contents.map(({ ratingKey }) => ratingKey), ['fixture-2']);
   } finally {
@@ -587,13 +897,17 @@ async function checkTvSectionChange() {
   }
 }
 
-async function checkMovieSentinelRearms() {
+async function checkSentinelRearms(sectionId = 'movies') {
+  const isShow = sectionId === 'shows';
+  const type = isShow ? 'show' : 'movie';
   const secondPage = deferred();
   const { view, requests } = createBrowser(({ params }) => {
     const start = params['X-Plex-Container-Start'];
     if (start === 1) return secondPage.promise;
-    return { ...primary([title]), Metadata: [item(start + 1)], totalSize: 3 };
-  });
+    return {
+      ...(isShow ? showPage() : primary([title])), Metadata: [item(start + 1, type)], totalSize: 3,
+    };
+  }, sectionId);
   const mount = createSentinelMount();
   try {
     await tick();
@@ -602,7 +916,7 @@ async function checkMovieSentinelRearms() {
     mount.observe.shift()();
     await mount.sync(view);
     assert.strictEqual(mount.observe.length, 0);
-    secondPage.resolve({ offset: 1, Metadata: [item(2)], totalSize: 3 });
+    secondPage.resolve({ offset: 1, Metadata: [item(2, type)], totalSize: 3 });
     await tick();
     await mount.sync(view);
     assert.strictEqual(mount.observe.length, 1);
@@ -619,9 +933,14 @@ async function checkMovieSentinelRearms() {
   }
 }
 
-async function checkMobileMovieLabels() {
-  const page = { ...primary([title]), Metadata: [item(1)], totalSize: 1 };
-  const { view } = createBrowser(() => page);
+async function checkMobileLabels(sectionId, expectedLabels) {
+  const isShow = sectionId === 'shows';
+  const page = {
+    ...(isShow ? showPage() : primary([title])),
+    Metadata: [item(1, isShow ? 'show' : 'movie')],
+    totalSize: 1,
+  };
+  const { view } = createBrowser(() => page, sectionId);
   const root = new Vue({ vuetify: new Vuetify() });
   await tick();
   view.$vuetify.breakpoint.mobile = true;
@@ -641,7 +960,7 @@ async function checkMobileMovieLabels() {
   const labels = row.children.flatMap((cell) => cell.children)
     .filter((child) => child.data?.staticClass === 'v-data-table__mobile-row__header')
     .map((child) => child.children[0].text);
-  assert.deepStrictEqual(labels, ['Title', 'Year', 'Duration', 'Progress']);
+  assert.deepStrictEqual(labels, expectedLabels);
   view.$destroy();
 }
 
@@ -650,14 +969,35 @@ async function main() {
   await checkPrimaryAndControls();
   await checkSecondaryAndCompatibility();
   await checkPaginationAndRetry();
-  await checkEmptyNonfinalPage();
+  await Promise.all(['movies', 'shows', 'videos'].flatMap((sectionId) => [
+    checkEmptyTerminalPage(sectionId), checkEmptyNonfinalPage(sectionId),
+  ]));
   await checkRequestOwnership();
-  await checkNonMovieContract();
+  await checkRequestOwnership('shows');
+  await checkTelevisionSorts();
+  await checkCompoundColumnSorts('shows', {
+    ...showYear, key: 'year,titleSort', descKey: 'year:desc,titleSort',
+  });
+  await checkCompoundColumnSorts('movies', {
+    ...showYear,
+    key: 'movie.year:nullsLast,movie.titleSort',
+    descKey: 'movie.year:desc:nullsLast,movie.titleSort',
+  });
+  await checkCompoundColumnSorts('videos', {
+    ...showYear, key: 'movie.year,movie.titleSort', descKey: 'movie.year:desc,movie.titleSort',
+  });
+  await checkLateCompoundColumnSort();
+  await checkTelevisionCompatibilityAndRecovery();
+  await checkPersonalVideos();
+  await checkNavigation('movies', false);
+  await checkNavigation('shows', true);
   Vue.use(Vuetify);
   await checkTvSectionChange();
-  await checkMovieSentinelRearms();
-  await checkMobileMovieLabels();
-  console.log('PASS native movie sorting, pagination, mobile labels, and sentinel lifecycle');
+  await checkSentinelRearms();
+  await checkSentinelRearms('shows');
+  await checkMobileLabels('movies', ['Title', 'Year', 'Duration', 'Progress']);
+  await checkMobileLabels('shows', ['Title', 'Year', 'Unplayed']);
+  console.log('PASS native library sorting, pagination, mobile labels, and room navigation');
 }
 
 main().catch((error) => {

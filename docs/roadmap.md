@@ -31,17 +31,35 @@ Native Library Sorting Parity 01 added native Plex movie library sorting.
 Engineering acceptance and targeted live alpha validation are complete. The
 milestone merged through [PR #28](https://github.com/CodeGreer/syncarama/pull/28)
 at `6fe4c5bc`. See the [current implementation](current-implementation.md#native-library-sorting-parity-01)
-and [pending beta checks](beta-readiness.md#pending-movie-sorting-beta-validation).
+and [pending beta checks](beta-readiness.md#native-library-sorting-validation).
+
+[Native Library Sorting Parity 02](current-implementation.md#native-library-sorting-parity-02)
+extends the shared controls and pager to top-level television browsing.
+Other Videos sections reported as movies use the same movie browsing path.
+Targeted alpha validation passed on December 24, 2026.
+[Beta acceptance](beta-readiness.md#remaining-beta-acceptance) is pending.
 
 Recommended next sorting milestones, in order:
 
-1. Extend native sorting parity to Plex television libraries.
-2. Investigate stable ordering across pages before enabling native random sorting.
-3. Persist sort preferences per viewer, backend, server, library, and media context.
-4. Expand coverage to additional media types and browsing contexts.
+1. Investigate stable ordering across pages before enabling native random sorting.
+2. Persist sort preferences per viewer, backend, server, library, and media context.
+3. Expand coverage to additional media types and browsing contexts.
 
 Keep capability discovery specific to each backend and expose the options each
 supports, including capabilities unique to Plex, Jellyfin, or Emby.
+
+## Native Library Filtering Parity
+
+Prioritize backend-native filtering and discover which filters the active
+backend and library support. Apply filters across the complete library before
+pagination so results include matching items beyond the currently loaded page.
+
+- Support duration, year, rating, and date ranges where the backend provides them.
+- Expose categorical filters such as genre where supported.
+- Combine compatible filters and sorting in the same library view.
+
+Duration ranges are particularly useful for finding movies or episodes that fit
+the group's available viewing time.
 
 ## Near-term priorities
 

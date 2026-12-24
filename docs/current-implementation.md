@@ -23,6 +23,26 @@ a separately deployed, published Docker image for beta testing. See the
 
 ## Implemented features
 
+### Native Library Sorting Parity 02
+
+Top-level Plex TV libraries share the native sorting controls and pager used
+for movies. The TV list maps Title, Year, and Unplayed to equivalent native
+sorts when advertised and offers the existing Plex expressions as compatibility
+options. List and tile layouts keep the active order and loaded pages when
+switching layouts. Other Videos sections reported as `movie` use the movie
+options advertised for that section.
+
+Targeted alpha validation passed on December 24, 2026. It covered the
+development build and startup, TV Shows sort discovery, and Last Episode Date
+Added in both directions across multiple pages. Switching directly to Other
+Videos reset the TV sort and discovered the destination library's options.
+Other Videos Duration sorting passed in both directions across multiple pages.
+See the [remaining beta checks](beta-readiness.md#native-library-sorting-validation).
+
+Descriptor availability and support for compatibility expressions can vary
+across Plex environments. A failed request can be retried at the same offset,
+or the viewer can return to Library default.
+
 ### Native Library Sorting Parity 01
 
 Plex movie libraries offer the same sort controls in list and tile layouts.
@@ -43,7 +63,7 @@ options can vary by Plex server, library, and viewer.
 
 See [Plex library browsing](syncarama-architecture-notes.md#plex-library-browsing)
 for discovery, pagination, and regression coverage, and
-[beta readiness](beta-readiness.md#pending-movie-sorting-beta-validation) for
+[beta readiness](beta-readiness.md#native-library-sorting-validation) for
 the remaining validation.
 
 ### Media Backend Abstraction 01

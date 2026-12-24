@@ -380,7 +380,7 @@ export default {
     return withLibrarySource(Metadata, params.machineIdentifier, librarySectionID);
   },
 
-  FETCH_MOVIE_LIBRARY_PAGE: async ({ dispatch }, params) => {
+  FETCH_LIBRARY_PAGE: async ({ dispatch }, params) => {
     const container = await dispatch('FETCH_LIBRARY_ALL', params);
     const { Metadata = [], librarySectionID } = container;
     return {

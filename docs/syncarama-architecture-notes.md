@@ -76,30 +76,33 @@ Current handled events include:
 
 ## Plex library browsing
 
-[`PlexLibrary.vue`](../src/views/PlexLibrary.vue) uses `FETCH_MOVIE_LIBRARY_PAGE`
-for movies and `FETCH_LIBRARY_CONTENTS` for other library types. Both use
+[`PlexLibrary.vue`](../src/views/PlexLibrary.vue) uses `FETCH_LIBRARY_PAGE`
+for movie and top-level show browsing. Other Videos sections reported as
+`movie` take the same path. `FETCH_LIBRARY_CONTENTS` provides the array
+contract for other browsing and random artwork. Both actions use
 `FETCH_LIBRARY_ALL` to call `/library/sections/{sectionId}/all` through
 `FETCH_PLEX_SERVER`, which calls Plex directly using the selected server
 connection. See the [Plex server actions](../src/store/modules/plexservers/actions.js).
 
-Movie sort discovery reads descriptors from the ordinary first page. When that
-page has no usable descriptors, the view can request section details with
+Sort discovery reads descriptors for the active media context from the
+ordinary first page. When that page has no usable descriptors for the context,
+the view can request section details with
 `includeDetails=1` once for that library context. A later first page can supply
 native options if discovery failed. The
-[Plex movie sort helper](../src/utils/plexmoviesort.js) translates descriptors
-for the shared controls and supplies compatibility options where needed. The
-view keeps the effective sort expression until the viewer changes sorting.
+[Plex library sort helper](../src/utils/plexlibrarysort.js) translates
+descriptors for the shared controls and supplies movie or show compatibility
+options where needed. The view keeps the effective sort expression until the
+viewer changes sorting.
 
 Plex orders the results before paging, and each page request uses the same
 effective expression. The view retains Plex's pagination metadata, lets
-viewers retry an empty nonfinal page at the same offset, and cancels or ignores
-superseded responses on sort or library changes. When a television library view
-is reused for a different section, it starts the replacement request directly
-so loading does not depend on a new scroll event.
+viewers retry a failed page at the same offset or return to Library default,
+and cancels or ignores superseded responses on sort or library changes. A reused
+view starts the replacement section request directly.
 
-The [sorting regression checks](../scripts/check-native-movie-library-sorting.js)
+The [sorting regression checks](../scripts/check-native-library-sorting.js)
 cover descriptor discovery and fallback, layout continuity, pagination and
-retry, stale responses, mobile table labels, and television section switching.
+retry, stale responses, mobile table labels, and room and controller navigation.
 
 ## Plex room-item adapter
 

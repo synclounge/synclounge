@@ -3,11 +3,13 @@ const isExpression = (value) => typeof value === 'string' && value.trim().length
 const isRandom = (expression) => /(?:^|,)\s*(?:[\w.]+\.)?random\s*(?=[:,]|$)/i
   .test(expression);
 
-const parseMovieSortGroup = (group) => {
+const mediaTypes = { movie: '1', show: '2' };
+
+const parseSortGroup = (group, mediaContext) => {
   if (!Array.isArray(group)) return [];
 
   const sorts = new Map();
-  group.filter((entry) => ['1', 'movie'].includes(String(entry?.type)))
+  group.filter((entry) => [mediaContext, mediaTypes[mediaContext]].includes(String(entry?.type)))
     .flatMap((entry) => (Array.isArray(entry.Sort) ? entry.Sort : []))
     .forEach((entry) => {
       const {
@@ -28,9 +30,9 @@ const parseMovieSortGroup = (group) => {
   return [...sorts.values()];
 };
 
-export const getPlexMovieSorts = (container) => [
+export const getPlexLibrarySorts = (container, mediaContext) => [
   container?.Meta?.Type, container?.Type, container?.Directory,
-].map(parseMovieSortGroup).find((sorts) => sorts.length) ?? [];
+].map((group) => parseSortGroup(group, mediaContext)).find((sorts) => sorts.length) ?? [];
 
 export const movieSortColumns = [
   {
@@ -43,14 +45,38 @@ export const movieSortColumns = [
   { text: 'Progress', value: 'viewOffset', sortKeys: ['viewOffset', 'movie.viewOffset'] },
 ];
 
-export const withMovieSortFallbacks = (nativeSorts) => [
+export const showSortColumns = [
+  {
+    text: 'Title',
+    value: 'title',
+    sortKeys: ['titleSort', 'show.titleSort', 'title', 'show.title'],
+  },
+  { text: 'Year', value: 'year', sortKeys: ['year', 'show.year'] },
+  {
+    text: 'Unplayed',
+    value: 'viewedLeafCount',
+    sortKeys: ['unviewedLeafCount', 'show.unviewedLeafCount'],
+    fallbackKey: 'unviewedLeafCount',
+  },
+];
+
+export const matchesLibrarySortColumn = (key, { sortKeys }) => (
+  key != null && sortKeys.includes(key.split(/[,:]/, 1)[0].trim())
+);
+
+export const findLibrarySortForColumn = (sorts, column) => (
+  column.sortKeys.map((key) => sorts.find((sort) => sort.key === key)).find(Boolean)
+    ?? sorts.find(({ key }) => matchesLibrarySortColumn(key, column))
+);
+
+export const withLibrarySortFallbacks = (nativeSorts, columns) => [
   ...nativeSorts,
-  ...movieSortColumns
-    .filter(({ sortKeys }) => !nativeSorts.some(({ key }) => sortKeys.includes(key)))
-    .map(({ text, value }) => ({
-      key: value,
+  ...columns
+    .filter((column) => !nativeSorts.some(({ key }) => matchesLibrarySortColumn(key, column)))
+    .map(({ text, value, fallbackKey = value }) => ({
+      key: fallbackKey,
       title: text,
-      descKey: `${value}:desc`,
+      descKey: `${fallbackKey}:desc`,
       defaultDescending: false,
     })),
 ];
