@@ -72,6 +72,55 @@ the group's available viewing time.
   stable-release checkpoints for playback reliability, packaging, and operator
   documentation.
 
+## Engineering follow-up
+
+### External Plex playback
+
+The external Plex XML wrapper passes parser settings to `parse()` as validation
+options. Parser settings belong in the `XMLParser` constructor. Ordinary
+attribute-based Plex timeline responses consequently lose attributes and lack
+the arrays the timeline consumer expects. The defect was confirmed with
+`fast-xml-parser` 4.5.3 and 4.5.7.
+
+Fix the wrapper and add raw XML regression coverage through the real external
+Plex fetch, parsing, and timeline processing path. Existing Auto-Host tests mock
+the XML fetch, so raw XML compatibility remains unverified by those tests.
+
+### Browser dependency security
+
+Track a future `fast-xml-parser` v5 migration and eventual Vuetify remediation.
+The following findings are recorded for the currently bundled versions.
+
+- The parser's stop-node advisory matches the installed version range.
+  Sync-A-Rama leaves `stopNodes` disabled.
+  [CVE-2026-126066](https://github.com/advisories/GHSA-474x-hrwr-fgx4)
+- The validator advisory also matches the installed version range. The app
+  invokes validation, and source inspection found that the installed validator
+  lacks the specific attribute scanner identified in the advisory.
+  [CVE-2026-141469](https://github.com/advisories/GHSA-7cfw-w2rf-f3jc)
+- Vuetify preset configuration is static, with no identified room or Plex
+  input reaching the affected preset.
+  [CVE-2025-8083](https://github.com/advisories/GHSA-3jp5-5f8r-q2wg)
+- The app has no identified `VDatePicker` usage.
+  [CVE-2025-8082](https://github.com/advisories/GHSA-9w3x-85mw-4fwm)
+
+Reassess dependencies actually bundled into production browser JavaScript on
+an ongoing basis, separately from production server npm audits and container
+package scans.
+
+### Runtime and tooling
+
+- Update the stale Node.js minimum version declaration after establishing the
+  supported minimum.
+- Review removal of Yarn Classic tooling that remains in server runtime images.
+- Resolve the Vue CLI development dependency's engine-range warning under
+  Node 24, existing ESLint warnings, and standalone Stylelint errors.
+- Remove the standalone server tests' dependency on the monorepo layout.
+- Make smoke-test configuration portable across development environments.
+
+Build and runtime compatibility outside `linux/amd64` remains unverified.
+Validate additional target architectures before claiming support.
+
 ## Accepted media-server backend direction
 
 Sync-A-Rama is intended eventually to support these selectable media-server backends:

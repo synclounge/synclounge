@@ -6,6 +6,26 @@ SyncLounge focused primarily on helping people watch Plex media together in sync
 
 This document is for regular participants, hosts/operators, testers, and people already familiar with SyncLounge who need to understand what Sync-A-Rama adds without assuming it is a production-ready replacement for every SyncLounge use case.
 
+## Upcoming beta release notes
+
+- Browse Plex Movies, TV Shows, and Other Videos with native library sorting.
+  List and tile layouts share sort controls and preserve the active order when
+  switching layouts. Available options depend on the library and Plex server.
+- Nomination search prevents repeat submissions of the same title. A shared
+  Plex room-item adapter keeps media identity and metadata consistent when
+  submitting nominations and playlist entries.
+- Open approval polls drop ballots from departed participants. Closed poll
+  results stay stable, and runoffs start with fresh ballots.
+- Room sockets apply stronger validation to shared payloads, including
+  nominations, playlists, votes, and chat.
+- Production server dependencies, container base images, and Alpine packages
+  received security updates. The browser build includes `fast-xml-parser`
+  4.5.7, and server runtime images omit npm and npx.
+
+Live Plex authentication, synchronized playback, and room workflows remain
+pending on the [beta readiness checklist](beta-readiness.md#priority-beta-validation).
+External Plex playback has a [known timeline parsing issue](roadmap.md#external-plex-playback).
+
 ## What is intentionally unchanged from SyncLounge
 
 Sync-A-Rama still depends on several important SyncLounge-era assumptions:

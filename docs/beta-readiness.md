@@ -1,8 +1,9 @@
 # Sync-A-Rama Beta Readiness and Regression Checklist
 
-Use the milestone checklists to track pending beta validation and the general
-checklists to guide regression testing. See
-[current implementation](current-implementation.md) for supported features.
+Start with the priority beta workflows, then use the detailed checklists
+below for broader regression coverage. See [current implementation](current-implementation.md)
+for supported features and [engineering acceptance](current-implementation.md#engineering-acceptance)
+for the completed local checks.
 
 ## Testing policy
 
@@ -18,26 +19,39 @@ checklists to guide regression testing. See
 - **Validation workflow** uses local checks. Work can proceed when automated
   GitHub checks are absent.
 
-## Pending room-item adapter beta validation
+## Priority beta validation
+
+Use a published full application image for these checks. Keep them pending
+until exercised with real Plex accounts, libraries, and clients.
+
+### Pending room-item adapter beta validation
 
 Media Backend Abstraction 01 was alpha-accepted and merged at `f7f9aee7`.
 The following checks are pending on a published beta image that includes the
 milestone. Each checkbox records an expected behavior to verify in a beta session.
 Record any failures found during validation as defects.
 
-- [ ] Verify guest permissions with independently authorized Plex accounts.
-  Guests with access to the originating server and library can join, nominate,
-  and vote. Host-only controls remain restricted to the host.
-- [ ] Run an approval poll, have participants approve and unapprove candidates,
-  then promote a playable result to the playlist.
-- [ ] Submit nominations and playlist items from the detached Host Controller.
-  Transfer host control and verify the previous controller shows its inactive
-  warning, hides or disables host controls, and cannot change room state.
-- [ ] Verify playback stays synchronized across participants.
+- [ ] Sign in with independently authorized Plex accounts. Create and join a
+  room with access to the originating server and library. Verify guest
+  nomination and voting permissions and host-only playlist actions.
+- [ ] Nominate the same title from search and library browsing and verify clear
+  duplicate handling without a second entry.
+- [ ] Approve and unapprove candidates in an open poll. Verify departed
+  participants' ballots are removed from open totals and that closed results
+  remain stable. Run a runoff and promote a playable result to the playlist.
+- [ ] Browse and submit nominations and playlist items from the detached Host
+  Controller. Transfer host control and verify the previous controller shows
+  its inactive warning, hides or disables host controls, and cannot change
+  room state. Verify controller windows stay out of the participant list and
+  are ineligible to become host.
+- [ ] Start live Plex playback and verify synchronization across participants.
 - [ ] With auto-play enabled, let a playlist item end naturally and verify the
   next item starts automatically.
 - [ ] With auto-play enabled and another item queued, press Stop and verify
   playback stays stopped without advancing the playlist.
+- [ ] Verify external Plex playback and timeline handling with live clients.
+  Track failures against the [known timeline defect](roadmap.md#external-plex-playback).
+  External client compatibility remains unverified.
 
 ## Native library sorting validation
 
@@ -58,6 +72,10 @@ between those library types. See the
 Beta covers routine interface use and a wider range of Plex server versions,
 library configurations, and viewer permissions.
 
+- [ ] In Movies, TV Shows, and Other Videos, verify native ordering in both
+  directions where supported. Load additional pages, switch between list and
+  tile layouts, and switch library sections to check order, paging, and reset
+  behavior.
 - [ ] Check that sort selection and direction controls are easy to use at
   mobile and narrow viewport widths, and that movie and TV list labels remain
   visible and understandable.
@@ -99,16 +117,6 @@ The server now applies Sync-A-Rama-specific safety limits before rebroadcasting 
 These caps and rate limits protect nomination, poll, vote, playlist, and chat state from unbounded growth in public-room beta use. They are not a replacement for full server-side Plex authorization or token validation, which remains out of scope for the current beta architecture.
 
 The beta server allows cross-origin HTTP and Socket.IO access for self-hosted deployments, alternate LAN hostnames, and reverse-proxy setups. Share actual room names and URLs only with intended participants. Room links provide a way to join and carry no authentication guarantee.
-
-## Core room flow
-
-- [ ] Host can create/join a room.
-- [ ] Plex-authenticated guests can join the same room.
-- [ ] Host can start playback.
-- [ ] Guests sync playback to the host.
-- [ ] Host transfer still works for normal participants.
-- [ ] Previous host's controller becomes inactive after host transfer.
-- [ ] Controller windows do not become participants or hosts.
 
 ## Host Controller
 
@@ -183,6 +191,37 @@ These checks require at least two Plex-authenticated users.
 
 See the [local development and alpha smoke checks](../README.md#local-development-and-alpha-smoke-checks)
 when validating changes locally.
+
+## Beta image publication
+
+Security Remediation 02 was accepted using local validation images. Publish a
+beta candidate only after completing the following steps for that image.
+
+1. Start from an approved, clean repository revision. Use a build context
+   containing only tracked source from that revision, with local runtime
+   configuration and credentials excluded.
+2. Build the full application image with the root `Dockerfile` for the
+   intended target architecture. The validated target is `linux/amd64`.
+   Pass the intended release version through the `VERSION` build argument
+   and record the exact source commit in the image revision metadata.
+   Refresh base image resolution and rebuild the OS package update layers
+   with a fresh cache or a build using `--pull --no-cache`. Review approved
+   base digests before building, since a pull still honors the pinned digests.
+3. Check startup, `/health`, frontend assets and browser mounting, expected
+   configuration, socket transport, and production dependencies on the
+   actual candidate. Scan that image with current vulnerability data and
+   assess its bundled browser dependencies separately.
+4. Record the candidate image digest, source revision, architecture, version,
+   and validation results. Retain the previously published beta digest for
+   rollback.
+5. Publish a revision-specific beta tag. Verify the registry image digest and
+   platform against the validated candidate, then point the beta alias at that
+   same registry digest and verify the alias resolves to it. Use the retained
+   digest to restore the alias if a rollback is needed.
+
+The standalone server and web-only images were validated as packaging
+variants. This beta procedure publishes only the full application image.
+See the [upcoming beta release notes](whats-new-in-syncarama.md#upcoming-beta-release-notes).
 
 ## Known beta limitations
 

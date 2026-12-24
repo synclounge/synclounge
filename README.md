@@ -49,6 +49,8 @@ The main host/player window remains the real room participant and playback ident
 - [Sync-A-Rama fork notes](README-SYNCARAMA.md)
 - [Current implementation](docs/current-implementation.md)
 - [Beta readiness checklist](docs/beta-readiness.md)
+- [Beta image publication](docs/beta-readiness.md#beta-image-publication)
+- [Upcoming beta release notes](docs/whats-new-in-syncarama.md#upcoming-beta-release-notes)
 - [Selection sessions and voting](docs/selection-sessions.md)
 - [Host Controller browser](docs/host-controller-browser.md)
 - [Architecture notes](docs/syncarama-architecture-notes.md)

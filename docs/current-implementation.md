@@ -19,7 +19,42 @@ a release.
 
 Use a development environment for local development and alpha validation, and
 a separately deployed, published Docker image for beta testing. See the
-[testing policy](beta-readiness.md#testing-policy).
+[testing policy](beta-readiness.md#testing-policy) and the
+[beta image publication procedure](beta-readiness.md#beta-image-publication).
+
+## Security Remediation 02
+
+Security Remediation 02 merged through
+[PR #31](https://github.com/CodeGreer/syncarama/pull/31) at `92a2d954`.
+The milestone updated production server dependency resolutions in both npm
+lockfiles and upgraded the browser-bundled `fast-xml-parser` from 4.5.3 to
+4.5.7. It made no intentional application behavior changes.
+
+- The three Dockerfiles pin their base images by digest and apply targeted
+  Alpine package security updates in the final stages.
+- The full application and standalone server runtime images use Node.js
+  24.24.0 LTS on Alpine 3.25 and omit npm and npx.
+- The web-only runtime image uses NGINX 1.30.9 on Alpine 3.24.
+
+### Engineering acceptance
+
+- Six client regression suites and ten server tests passed. Clean dependency
+  installations and production builds passed.
+- Both production npm audits reported zero vulnerabilities. Trivy reported zero
+  findings in the scanned package inventories of the three validated
+  `linux/amd64` images.
+- Browser mounting, configuration, native add-ons, socket transports,
+  reverse-proxy compatibility, and playlist lifecycle checks passed.
+- Eight XML compatibility fixtures produced identical behavior on the baseline
+  and candidate. The existing external Plex timeline defect reproduced on both.
+  Both rebuilt frontend images contained the 4.5.7 parser bundle.
+- Independent engineering and disclosure acceptance completed.
+
+The scans cover the inventories they inspected. Browser-bundled dependencies
+have separate [security follow-up](roadmap.md#browser-dependency-security).
+This acceptance covers local engineering validation. Publication and
+[live beta validation](beta-readiness.md#priority-beta-validation) remain
+separate steps.
 
 ## Implemented features
 
@@ -42,6 +77,9 @@ See the [remaining beta checks](beta-readiness.md#native-library-sorting-validat
 Descriptor availability and support for compatibility expressions can vary
 across Plex environments. A failed request can be retried at the same offset,
 or the viewer can return to Library default.
+
+The milestone merged through
+[PR #30](https://github.com/CodeGreer/syncarama/pull/30) at `24530d22`.
 
 ### Native Library Sorting Parity 01
 
