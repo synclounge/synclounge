@@ -1,5 +1,5 @@
 # base environment
-FROM node:22.2.0-alpine3.18 as base-stage
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f as base-stage
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
 
@@ -21,7 +21,10 @@ RUN npm prune --production
 
 # production environment
 FROM base-stage as production-stage
-RUN apk add --no-cache tini
+# Apply Alpine fixes newer than the base digest and omit build-only npm tooling.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && apk add --no-cache tini \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 USER node
 COPY --chown=node:node --from=production-dependency-stage /app/node_modules node_modules

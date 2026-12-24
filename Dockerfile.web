@@ -1,5 +1,5 @@
 # build environment
-FROM --platform=$BUILDPLATFORM node:22.2.0-alpine3.18 as build-stage
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f as build-stage
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
 RUN apk add --no-cache python3 make g++
@@ -14,5 +14,6 @@ ARG VERSION
 RUN npm run build
 
 # production environment
-FROM nginx:1.27.5-alpine as production-stage
+FROM nginx:1.30.9-alpine3.24@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce as production-stage
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client zlib
 COPY --chown=nginx:nginx --from=build-stage /app/dist /usr/share/nginx/html

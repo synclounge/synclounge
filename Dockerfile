@@ -1,5 +1,5 @@
 # build environment
-FROM --platform=$BUILDPLATFORM node:22.2.0-alpine3.18 as build-stage
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f as build-stage
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
 RUN apk add --no-cache python3 make g++
@@ -13,7 +13,7 @@ ARG VERSION
 RUN npm run build
 
 # dependency environment
-FROM node:22.2.0-alpine3.18 as dependency-stage
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f as dependency-stage
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
 RUN apk add --no-cache python3 make g++
@@ -23,10 +23,13 @@ RUN SKIP_BUILD=true npm ci
 RUN npm prune --production
 
 # production environment
-FROM node:22.2.0-alpine3.18 as production-stage
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f as production-stage
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
-RUN apk add --no-cache tini
+# Apply Alpine fixes newer than the base digest and omit build-only npm tooling.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && apk add --no-cache tini \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 USER node
 COPY --link --chown=1000:1000 server.js .

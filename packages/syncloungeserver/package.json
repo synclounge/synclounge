@@ -48,7 +48,7 @@
     "express": "^4.21.2",
     "nconf": "^0.12.1",
     "socket.io": "^4.8.1",
-    "uuid": "^10.0.0"
+    "uuid": "^11.1.1"
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8",
